@@ -446,9 +446,9 @@ underlying ML-KEM public key.
 This document uses the following parameter sets.
 
 | Parameter set    | ML-KEM      | Kemeleon.t |  Npk |  Nt  | Nrho |  Nct |
-|------------------|-------------|------------|------|------|----|------|
-| ML-BUA-sKEM-768  | ML-KEM-768  |     132    | 1205 | 1173 | 32 | 1088 |
-| ML-BUA-sKEM-1024 | ML-KEM-1024 |     132    | 1596 | 1564 | 32 | 1568 |
+|------------------|-------------|------------|------|------|------|------|
+| ML-BUA-sKEM-768  | ML-KEM-768  |     132    | 1205 | 1173 |  32  | 1088 |
+| ML-BUA-sKEM-1024 | ML-KEM-1024 |     132    | 1596 | 1564 |  32  | 1568 |
 {: #tab-ml-bua-skem title="ML-BUA-sKEM parameter sets"}
 
 ML-BUA-sKEM is defined as follows.
@@ -2670,7 +2670,7 @@ for the other configurations follow from their respective field lengths.
 | Message | Fields                | X25519, 1024 | P-384, 1024 | X25519, 768 |
 |---------|-----------------------|--------------|-------------|-------------|
 |  msg1   | CPace Ya              |      34      |      99     |      34     |
-|  msg2   | CPace Yb, s, T, rho     |     1694     |     1759    |     1303    |
+|  msg2   | CPace Yb, s, T, rho   |     1694     |     1759    |     1303    |
 |  msg3   | ct, h                 |     1600     |     1600    |     1120    |
 |  msg4   | enc_c, client_confirm |     1184     |     1729    |     1184    |
 |  msg5   | server_confirm        |      32      |      32     |      32     |
