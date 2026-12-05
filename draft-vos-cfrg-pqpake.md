@@ -184,6 +184,12 @@ informative:
         name: Andrea Basso
       -
         name: Michael Rosenberg
+  KopisC2SP:
+    title: "The Kopis Key Encapsulation Mechanism"
+    target: https://c2sp.org/kopis
+    author:
+      -
+        name: Michael Rosenberg
   Ogilvie26:
     title: "On the Concrete Hardness Gap Between MLWE and LWE"
     target: https://eprint.iacr.org/2026/279
@@ -2316,7 +2322,7 @@ from a combiner of obfuscated KEMs; this relies on a non-standard KEM with large
 ciphertexts. Kopis {{Kopis26}} is a recently proposed KEM based on Module Learning-with-Rounding and
 nearly identical to Saber, whose public keys and ciphertexts are pseudorandom byte strings and whose
 algorithms are efficient and constant time with respect to all inputs. A BUA-sKEM based on Kopis would not need
-the Kemeleon encoding ({{deps-BUA-sKEM}}), but Kopis has not been standardized. The security analysis backing this document's specific composition
+the Kemeleon encoding ({{deps-BUA-sKEM}}). Kopis is standardized in C2SP {{KopisC2SP}}. The security analysis backing this document's specific composition
 {{VJWYMS25}} is similarly new. Concretely, {{TEMPO}} identifies and fixes a timing side channel in
 OQUAKE's ML-KEM key-generation step (see {{timing-and-tempo}}) that was only discovered in 2025,
 after OQUAKE's core compiler had already been analyzed, illustrating that this design space is
