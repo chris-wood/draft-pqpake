@@ -5,10 +5,10 @@
 Network Working Group                                             J. Vos
 Internet-Draft                                               Apple, Inc.
 Intended status: Informational                                S. Jarecki
-Expires: 21 May 2027                    University of California, Irvine
+Expires: 17 June 2027                   University of California, Irvine
                                                               C. A. Wood
                                                               Cloudflare
-                                                        17 November 2026
+                                                        14 December 2026
 
 
         Hybrid Post-Quantum Password Authenticated Key Exchange
@@ -63,7 +63,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 21 May 2027.
+   This Internet-Draft will expire on 17 June 2027.
 
 Copyright Notice
 
@@ -519,14 +519,14 @@ Table of Contents
 
    In this specification, we also require a third property: the KEM must
    be splittable.  A splittable KEM (sKEM) implements the Split(pk) ->
-   (ut, ⍴) function and its inverse, which takes a public key and splits
-   it into a part ⍴ that is independent of the KEM's secret key and can
-   therefore be made public, and a part ut that does depend on the
-   secret key.  This property allows parties to perform variable-time
-   operations on ⍴ without revealing information about the secret key.
-   We use N⍴ to denote the byte-length of ⍴ and Nt to denote the byte-
-   length of ut.  We use Combine(ut, ⍴) -> pk to refer to the inverse
-   operation of Split.
+   (ut, rho) function and its inverse, which takes a public key and
+   splits it into a part rho that is independent of the KEM's secret key
+   and can therefore be made public, and a part ut that does depend on
+   the secret key.  This property allows parties to perform variable-
+   time operations on rho without revealing information about the secret
+   key.  We use Nrho to denote the byte-length of rho and Nt to denote
+   the byte-length of ut.  We use Combine(ut, rho) -> pk to refer to the
+   inverse operation of Split.
 
    In the remainder of this specification, we abbreviate 'splittable
    binary UPK-ANO-KEM' as BUA-sKEM.  This specification uses variants of
@@ -556,19 +556,19 @@ Table of Contents
    parameter Kemeleon.t to 132, which bounds the statistical distance
    between an encoded public key and a uniform byte string as required
    in Appendix A.2.  Because Kemeleon.EncodeEk leaves the final 32 bytes
-   (⍴) of the encoding untouched, the resulting uniform public key
+   (rho) of the encoding untouched, the resulting uniform public key
    remains splittable in the same way as the underlying ML-KEM public
    key.
 
    This document uses the following parameter sets.
 
-    +==================+=============+============+====+====+==+======+
-    | Parameter set    | ML-KEM      | Kemeleon.t |Npk |Nt  |N⍴| Nct  |
-    +==================+=============+============+====+====+==+======+
-    | ML-BUA-sKEM-768  | ML-KEM-768  | 132        |1205|1173|32| 1088 |
-    +------------------+-------------+------------+----+----+--+------+
-    | ML-BUA-sKEM-1024 | ML-KEM-1024 | 132        |1596|1564|32| 1568 |
-    +------------------+-------------+------------+----+----+--+------+
+    +==================+=============+============+====+====+====+====+
+    | Parameter set    | ML-KEM      | Kemeleon.t |Npk |Nt  |Nrho|Nct |
+    +==================+=============+============+====+====+====+====+
+    | ML-BUA-sKEM-768  | ML-KEM-768  | 132        |1205|1173|32  |1088|
+    +------------------+-------------+------------+----+----+----+----+
+    | ML-BUA-sKEM-1024 | ML-KEM-1024 | 132        |1596|1564|32  |1568|
+    +------------------+-------------+------------+----+----+----+----+
 
                     Table 1: ML-BUA-sKEM parameter sets
 
@@ -598,7 +598,8 @@ def KeyGen():
    VectorEncode as a little-endian byte string of 391 bytes, and
    Kemeleon.DecodeEk decodes it in the same way.  The final 32 bytes of
    the public key still represent the part that does not depend on the
-   secret key.  For this reason, N⍴ = 32 and Nt = ML-BUA-sKEM.Npk - 32.
+   secret key.  For this reason, Nrho = 32 and Nt = ML-BUA-sKEM.Npk -
+   32.
 
    For ML-BUA-sKEM, the split operation is defined as follows.
 
@@ -609,12 +610,12 @@ Input:
 
 Output:
 - ut, part of the uniform public key that depends on the secret key
-- ⍴, part of the uniform public key that does NOT depend on the secret key
+- rho, part of the uniform public key that does NOT depend on the secret key
 
 def Split(upk):
   ut = upk[0 : ML-BUA-sKEM.Nt]
-  ⍴ = upk[ML-BUA-sKEM.Nt : ML-BUA-sKEM.Npk]
-  return ut, ⍴
+  rho = upk[ML-BUA-sKEM.Nt : ML-BUA-sKEM.Npk]
+  return ut, rho
 
    For ML-BUA-sKEM, the inverse of the split operation is concatenation.
 
@@ -622,13 +623,13 @@ ML-BUA-sKEM.Combine
 
 Input:
 - ut, part of the uniform public key that depends on the secret key
-- ⍴, part of the uniform public key that does NOT depend on the secret key
+- rho, part of the uniform public key that does NOT depend on the secret key
 
 Output:
 - upk, an ML-BUA-sKEM public key, a byte string of ML-BUA-sKEM.Npk bytes
 
-def Combine(ut, ⍴):
-  return ut || ⍴
+def Combine(ut, rho):
+  return ut || rho
 
    ML-BUA-sKEM encapsulation undoes the uniform encoding performed
    during key generation before calling ML-KEM.Encaps on the non-uniform
@@ -852,23 +853,23 @@ def Init(PRS, public_context, secret_context):
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   (sk, pk) = BUA-sKEM.KeyGen()
-  (ut, ⍴) = BUA-sKEM.Split(pk)
+  (ut, rho) = BUA-sKEM.Split(pk)
 
   r = random(Nr)
 
-  // T = XOR(ut, H(effective_PRS, ⍴, r))
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || r)
+  // T = XOR(ut, H(effective_PRS, rho, r))
+  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
   T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
   T = XOR(ut, T_pad)
 
-  // s = XOR(r, H(effective_PRS, ⍴, T))
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || T)
+  // s = XOR(r, H(effective_PRS, rho, T))
+  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
   s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
   s = XOR(r, s_pad)
 
-  msg = (s, T, ⍴)
+  msg = (s, T, rho)
 
-  return State(effective_PRS, sk, pk, ⍴, s, T, public_context), msg
+  return State(effective_PRS, sk, pk, rho, s, T, public_context), msg
 
 6.2.  Response
 
@@ -896,30 +897,30 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Respond(PRS, public_context, secret_context, init_msg):
-  (s, T, ⍴) = init_msg
+  (s, T, rho) = init_msg
 
   prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
                          lv_encode(public_context) || lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || T)
+  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
   s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
   r = XOR(s, s_pad)
 
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || r)
+  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
   T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
   ut = XOR(T, T_pad)
 
-  pk = BUA-sKEM.Combine(ut, ⍴)
+  pk = BUA-sKEM.Combine(ut, rho)
   (k, ct) = BUA-sKEM.Encaps(pk)
 
   prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || ⍴ || pk || ct || k)
+                       s || T || rho || pk || ct || k)
   h = KDF.Expand(prk_sk, DST || "confirm", Nkc)
   key = KDF.Expand(prk_sk, DST || "key", Nkey)
 
   resp_msg = (ct, h)
-  th = TH("OQUAKE", public_context, s, T, ⍴, ct, h)
+  th = TH("OQUAKE", public_context, s, T, rho, ct, h)
 
   return resp_msg, key, th
 
@@ -956,10 +957,10 @@ def Respond(PRS, public_context, secret_context, init_msg):
    - DST, domain separation tag, a byte string
 
    def Finish(state, resp_msg):
-     (effective_PRS, sk, pk, ⍴, s, T, public_context) = state
+     (effective_PRS, sk, pk, rho, s, T, public_context) = state
      (ct, h) = resp_msg
 
-     th = TH("OQUAKE", public_context, s, T, ⍴, ct, h)
+     th = TH("OQUAKE", public_context, s, T, rho, ct, h)
 
      try:
        k = BUA-sKEM.Decaps(ct, sk)
@@ -967,7 +968,7 @@ def Respond(PRS, public_context, secret_context, init_msg):
        return random(Nkey), th
 
      prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                          s || T || ⍴ || pk || ct || k)
+                          s || T || rho || pk || ct || k)
      h_expected = KDF.Expand(prk_sk, DST || "confirm", Nkc)
      if h != h_expected:
        return random(Nkey), th
@@ -2806,9 +2807,9 @@ def ResponderFinish(state, msg5):
    [TLS-PAKE] Bauman, L., Benjamin, D., Menon, S., and C. A. Wood, "A
               Password Authenticated Key Exchange Extension for TLS
               1.3", Work in Progress, Internet-Draft, draft-ietf-tls-
-              pake-02, 6 July 2026,
+              pake-03, 17 November 2026,
               <https://datatracker.ietf.org/doc/html/draft-ietf-tls-
-              pake-02>.
+              pake-03>.
 
    [VJWYMS25] Vos, J., Jarecki, S., Wood, C. A., Yun, C., Myers, S., and
               Y. Sierra, "A Hybrid Asymmetric Password-Authenticated Key
@@ -2944,7 +2945,7 @@ A.2.  Parameters for OQUAKE
       but ML-KEM-512 does not.
 
    *  Attacker-chosen seeds: in an active attack, the responder
-      encapsulates to a public key whose seed ρ was chosen by the
+      encapsulates to a public key whose seed rho was chosen by the
       attacker.  The reduction in [TEMPO] loses a factor equal to the
       number of seeds tried by the attacker because they may pick the
       most favorable of many matrices.  We are not aware of any attacks
@@ -3266,15 +3267,15 @@ C.1.  Public Context Encoding
 
 C.2.  OQUAKE Message Encoding
 
-   The OQUAKE initiator message (s, T, ⍴), produced by OQUAKE.Init and
+   The OQUAKE initiator message (s, T, rho), produced by OQUAKE.Init and
    consumed by OQUAKE.Respond (Section 6), is encoded as:
 
-   init_msg = s || T || ⍴
+   init_msg = s || T || rho
 
-   where s has Nr bytes, T has BUA-sKEM.Nt bytes, and ⍴ has N⍴ bytes.
-   On receipt, the fields are recovered as s = init_msg[0 : Nr], T =
-   init_msg[Nr : Nr + BUA-sKEM.Nt], and ⍴ = init_msg[Nr + BUA-sKEM.Nt :
-   Nr + BUA-sKEM.Nt + N⍴].
+   where s has Nr bytes, T has BUA-sKEM.Nt bytes, and rho has Nrho
+   bytes.  On receipt, the fields are recovered as s = init_msg[0 : Nr],
+   T = init_msg[Nr : Nr + BUA-sKEM.Nt], and rho = init_msg[Nr + BUA-
+   sKEM.Nt : Nr + BUA-sKEM.Nt + Nrho].
 
    The OQUAKE responder message (ct, h), produced by OQUAKE.Respond and
    consumed by OQUAKE.Finish, is encoded as:
@@ -3373,7 +3374,7 @@ Appendix D.  Transport Mappings
    transport message or PDU.  This is possible because no value derived
    by these protocols depends on how a message is framed: every key,
    confirmation value, and transcript hash is computed from individual
-   named fields -- Ya, Yb, s, T, ⍴, ct, h, enc_c, k, client_confirm,
+   named fields -- Ya, Yb, s, T, rho, ct, h, enc_c, k, client_confirm,
    server_confirm, the public and secret contexts -- and never from the
    concatenated message as a whole.  Re-framing a message therefore
    cannot change any derived value, and does not affect the security
@@ -3434,7 +3435,7 @@ D.1.  Message Sizes
     | msg1    | CPace Ya       | 34           | 99          | 34      |
     +---------+----------------+--------------+-------------+---------+
     | msg2    | CPace Yb, s,   | 1694         | 1759        | 1303    |
-    |         | T, ⍴           |              |             |         |
+    |         | T, rho         |              |             |         |
     +---------+----------------+--------------+-------------+---------+
     | msg3    | ct, h          | 1600         | 1600        | 1120    |
     +---------+----------------+--------------+-------------+---------+
