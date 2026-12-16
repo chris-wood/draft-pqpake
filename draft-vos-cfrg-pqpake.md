@@ -1840,7 +1840,9 @@ As a result, each CPaceOQUAKE+ configuration combines the entries of the corresp
 
 The parameters in {{config-params}} are common to all configurations.
 
-Each DST below is a randomly generated 32-byte string, given in hexadecimal.
+Each DST below is the SHA3-256 hash {{FIPS202}} of the configuration's identifier,
+i.e., DST = SHA3-256(identifier), where the identifier is encoded in ASCII.
+The DST is the 32-byte hash value, given in hexadecimal.
 When one protocol builds on another, the DST of the outermost configuration applies
 throughout, including within the inner protocols. The DST
 values below are therefore alternatives, not values to be combined: an
@@ -1870,7 +1872,7 @@ This is the preferred configuration ({{params-oquake}}).
 - Identifier: `oquake-mlbuaskem1024`
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - KDF: HKDF-SHA-256
-- DST: 601ed384c5775ddd3021f51a4660fff24bf4eaa7845a958b2cade75289d184cd
+- DST: 3517debdf9fd6dac46bba0ed2c44cd88ed54aa24f66da1d3dbd044108382279c
 
 ### OQUAKE with ML-KEM-768 {#config-oquake-mlbuaskem768}
 
@@ -1879,7 +1881,7 @@ This configuration can be considered when the bandwidth cost would otherwise be 
 - Identifier: `oquake-mlbuaskem768`
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - KDF: HKDF-SHA-256
-- DST: ca45261d9fe329b856389ebbf7f37ffa76c0034d8fc356454e1291d7d23e2045
+- DST: 03f8527c5faad4e3f01a42077ab96e8bfdeb0bda8938e7cd3cf8819a0e5b4a30
 
 ## OQUAKE+ {#config-oquakeplus}
 
@@ -1900,7 +1902,7 @@ This is the preferred configuration ({{params-oquake}}).
 - KEM: ML-KEM-1024 {{FIPS203}}, where Nseed = 64, Nct = 1568, and Npk = 1568.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 284e89132c00ba4f49e66d0af9e63c4c8efa701ce4b66bb6fcf1ce9cc5c35be1
+- DST: 9df465c7995074c5e7109414fc5fbb55a4b085d07e2804ee62e9b77c32cc01d8
 
 ### OQUAKE+ with ML-KEM-768 {#config-oquakeplus-mlbuaskem768-mlkem768}
 
@@ -1912,7 +1914,7 @@ This configuration can be considered when the bandwidth cost would otherwise be 
 - KEM: ML-KEM-768 {{FIPS203}}, where Nseed = 64, Nct = 1088, and Npk = 1184.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1) {{!SCRYPT=RFC7914}}
-- DST: 2a1a96e307871d45a9739c7193eeb04d6f52d17c67a52f762e5aae17df1ee5e6
+- DST: 42f3aad125f1d7cba6469d87a6e40bf5d4a647d7a74de9e64cb404474641e29f
 
 ## CPaceOQUAKE {#config-cpaceoquake}
 
@@ -1930,7 +1932,7 @@ This corresponds to the `oquake-mlbuaskem1024` configuration.
 - CPace-Hash: SHA-512
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: 443e3089985f0f8dddfb20cc5e8618f447bdcfe6dd39abb23911cd784c075120
+- DST: 4376e45164b77d12ea4d1a2e0ec94cbffea3c7ee185d98bb27c895dbfb90dab9
 
 ### CPaceOQUAKE with X25519 and ML-KEM-768 {#config-cpaceoquake-x25519-mlbuaskem768}
 
@@ -1942,7 +1944,7 @@ This corresponds to the `oquake-mlbuaskem768` configuration.
 - CPace-Hash: SHA-512
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: c2ef9d7f73324735ec5614f331fa49c86c05be3430996c46816fca59d778380b
+- DST: 10a563e8c87297f91b4664718b1e30dc5ecd6c7a666e0e38458def0bc9cec29e
 
 ### CPaceOQUAKE with P-384 and ML-KEM-1024 {#config-cpaceoquake-p384-mlbuaskem1024}
 
@@ -1954,7 +1956,7 @@ This corresponds to the `oquake-mlbuaskem1024` configuration.
 - CPace-Hash: SHA-384
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: 1c8604e01071bc2bee8e4132399ded88a9f83c23ed8ab7130d2d2e0b597c0fb5
+- DST: 8a1b85904fd7790c24a31c7004fa04696dcc80e90697c9ead9a1263469bbcc59
 
 ## CPaceOQUAKE+ {#config-cpaceoquakeplus}
 
@@ -1976,7 +1978,7 @@ The latter is used by X-Wing.
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 7de162c387ba1bad9c790e7e56bd245d6753d045185cbc3972eba34ddac1a9db
+- DST: 026279b36eab750f6198447e2050773c59ed3ad33b852aa4edb1eda24904c331
 
 ### CPaceOQUAKE+ with P-384, ML-KEM-1024, and MLKEM1024-P384 {#config-cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384}
 
@@ -1991,7 +1993,7 @@ This corresponds to the `cpaceoquake-p384-mlbuaskem1024` configuration.
 - KEM: MLKEM1024-P384 {{CONCRETE-HYBRID-KEMS}}, where Nseed = 32, Nct = 1665, and Npk = 1665.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: d8fcdaf8c2c8c429a2ff93ff658d07050017487dc367d11cabb54f2a7dd2b5fd
+- DST: 2c78b145fe7bbbfdbdaafe3b0816bfdddcdc3f8cdefc0aecd0a5e6e9889dbc0a
 
 ### CPaceOQUAKE+ with X25519, ML-KEM-768, and X-Wing {#config-cpaceoquakeplus-x25519-mlbuaskem768-xwing}
 
@@ -2006,7 +2008,7 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 07d746a69c979f51e46d0051f0878a05ac5ec457d93c72ec6b814f528aae46f2
+- DST: f9e3180dd0c92c50b7c4184aea0b3f68a31a62cd6fe5e0c85a4dc3b846e8de58
 
 
 ## Defining New Configurations
@@ -2017,8 +2019,9 @@ Other documents can define configurations as needed for their use case, subject 
 2. The parameters must be chosen so they correspond with this KEM. E.g., Nseed must have the correct length.
 3. A configuration MUST specify every component used by the protocol it configures,
    as listed in the corresponding subsection above.
-4. DST SHOULD be a randomly generated 32-byte string, distinct from the DST of any
-   other configuration.
+4. A configuration's identifier MUST be distinct from the identifier of any other
+   configuration. Its DST SHOULD be derived from the identifier as for the configurations
+   in this document, and MUST be distinct from the DST of any other configuration.
 5. A configuration MUST meet the following minimums, which follow from the analysis in {{params}}:
    - The BUA-sKEM and the KEM achieve b >= 128 against both classical and quantum
      attackers ({{params-oquake}}), which excludes ML-KEM-512.
