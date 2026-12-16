@@ -1208,7 +1208,8 @@ a protocol for registering clients.
 Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
 To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
 These identifiers identify the registration and do not have to be equal to any identifiers in the public_context; see {{asymmetric-identities}}.
-The material required for the verifier is generated as follows:
+GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
+takes a fixed-length input. The material required for the verifier is generated as follows:
 
 ~~~
 GenVerifierMaterial
@@ -1224,12 +1225,14 @@ Output:
 
 Parameters:
 - KEM, a KEM instance
+- KDF, a KDF instance
 - KSF, a parameterized KSF instance
 - DST, domain separation tag, a byte string
 
 def GenVerifierMaterial(PRS, salt, U, S):
-  material = KSF.Stretch(DST || lv_encode(PRS) || lv_encode(U) || lv_encode(S),
-                         salt, Nv + KEM.Nseed)
+  ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                          lv_encode(U) || lv_encode(S))
+  material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
   v = material[0:Nv]
   seed = material[Nv:Nv + KEM.Nseed]
   return v, seed
@@ -2019,7 +2022,7 @@ Other documents can define configurations as needed for their use case, subject 
 5. A configuration MUST meet the following minimums, which follow from the analysis in {{params}}:
    - The BUA-sKEM and the KEM achieve b >= 128 against both classical and quantum
      attackers ({{params-oquake}}), which excludes ML-KEM-512.
-   - Nr >= 64, Nkc >= 32, Nv >= 32, and Nkey >= 32.
+   - Nr >= 64, Nkc >= 32, Nv >= 32, Nkey >= 32, and the KDF's Nx >= 32.
    - The CPace hash produces at least 32 bytes.
    - For ML-BUA-sKEM, Kemeleon.t >= 132, or another encoding whose statistical distance
      from uniform is at most 2^-128 per public key ({{params-oquake}}).
@@ -2407,10 +2410,11 @@ The analysis of NoIC {{ABJ25}}, applied to the split public key of OQUAKE as in 
 In addition to the terms of the symmetric PAKE ({{params-oquake}}), Theorem 3 of
 {{VJWYMS25}} bounds the PAKE-to-aPAKE transformation with the following terms.
 Here `q_pb` denotes the number of KSF evaluations.
-Together, these terms require Nv >= 32 and Nkc >= 32.
+Together, these terms require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 
 - KEM security: the IND-CCA advantage of the KEM has a factor `q_ses`, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b >= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.
 - Verifier collisions: `q_pb^2 / 2^(8 * Nv + 1)` requires Nv >= 32. Collision finding does not get a quantum speed-up.
+- KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability `q_KDF^2 / 2^(8 * Nx + 1)`, which requires Nx >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.
 - Confirmation value collisions: collisions between confirmation values occur with probability `t^2 / 2^(8 * Nkc)`, which requires Nkc >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it as for the tag h in OQUAKE.
 - Guessing: guessing v or a confirmation value contributes `q_ses / 2^(8 * Nv - 2)` and `q_ses / 2^(8 * Nkc - 2)`, which require Nv >= 16 and Nkc >= 16 to achieve a security level of 128.
 - Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess ({{timing-and-tempo}}). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.
@@ -2806,7 +2810,7 @@ The randomness used to generate these test vectors corresponds to the following 
 
 The intermediate values are listed by the following labels:
 
-- v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
+- ksf_input, v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
 - cpace_ISK and cpace_th: the shared secret and transcript hash output by CPace
 - oquake_upk: the BUA-sKEM public key generated in OQUAKE.Init
 - oquake_k: the BUA-sKEM shared secret in OQUAKE

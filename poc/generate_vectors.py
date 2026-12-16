@@ -140,7 +140,7 @@ def oquakeplus_vector(identifier, replay=None):
         "inputs": {"PRS": PRS, "salt": salt, "U": U, "S": S, "sid": sid, "extra": EXTRA, "public_context": public_context,
                    "secret_context": SECRET_CONTEXT},
         "randomness": run.randomness(),
-        "intermediate": run.intermediate(["v", "seed", "pk", "oquake_upk", "oquake_k", "oquake_key", "oquake_th", "pc_k"]),
+        "intermediate": run.intermediate(["ksf_input", "v", "seed", "pk", "oquake_upk", "oquake_k", "oquake_key", "oquake_th", "pc_k"]),
         "messages": {"reg_msg": reg_msg, "msg1": init_msg, "msg2": resp_msg, "msg3": response},
         "outputs": {"key": key, "th": th},
     }
@@ -180,7 +180,7 @@ def cpaceoquakeplus_vectors(identifier):
         "name": "CPaceOQUAKE+",
         "inputs": inputs,
         "randomness": run.randomness(),
-        "intermediate": run.intermediate(["v", "seed", "pk", "cpace_ISK", "cpace_th", "oquake_upk", "oquake_k",
+        "intermediate": run.intermediate(["ksf_input", "v", "seed", "pk", "cpace_ISK", "cpace_th", "oquake_upk", "oquake_k",
                                           "oquake_key", "oquake_th", "cpaceoquake_key", "pc_k"]),
         "messages": messages,
         "outputs": outputs,

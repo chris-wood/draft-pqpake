@@ -5,8 +5,9 @@ from util import lv_encode, trace, xor
 
 
 def GenVerifierMaterial(params, PRS: bytes, salt: bytes, U: bytes, S: bytes) -> Tuple[bytes, bytes]:
-    material = params.KSF.Stretch(params.DST + lv_encode(PRS) + lv_encode(U) + lv_encode(S),
-                                  salt, params.Nv + params.KEM.Nseed)
+    ksf_input = params.KDF.Extract(params.DST + b"KSF", lv_encode(PRS) + lv_encode(U) + lv_encode(S))
+    trace("ksf_input", ksf_input)
+    material = params.KSF.Stretch(ksf_input, salt, params.Nv + params.KEM.Nseed)
     v = material[0:params.Nv]
     seed = material[params.Nv:params.Nv + params.KEM.Nseed]
     trace("v", v)
