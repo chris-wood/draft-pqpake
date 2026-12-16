@@ -448,7 +448,7 @@ The following functions and operators are used throughout the document.
   array `bytes` starting at `l` until the end of `bytes`, i.e., `bytes[l..] = bytes[l..len(bytes)]`.
 - The value `None` denotes an optional input that is not provided. Wherever such an
   input is used as a byte string, e.g., in a concatenation, it is equivalent to the
-  empty string `b""`.
+  empty string `b""`. In particular, `lv_encode(None) = lv_encode(b"") = (0x00, 0x00)`.
 
 All algorithms and procedures described in this document are laid out
 in a Python-like pseudocode. Each function takes a set of inputs and parameters
@@ -698,16 +698,20 @@ both parties agree on, such as an optional session identifier sid and optional
 client and server identifiers U and S (e.g., a device identifier, an IP address,
 or a URL). The secret_context binds confidential information shared by both
 parties, such as the session key of a preceding protocol stage; it is never sent
-on the wire. Both the public_context and the secret_context are optional; a party
-that does not use one passes the empty string b"" (equivalently, None). Two parties
-obtain matching session keys only if their PRS, public_context, and secret_context
-match. See {{identities}} for more discussion about the identities and how they are
-chosen in practice.
+on the wire. The secret_context is optional; a party that does not use one passes
+None. Two parties obtain matching session keys only if their PRS, public_context,
+and secret_context match. See {{identities}} for more discussion about the
+identities and how they are chosen in practice.
 
-The public_context is constructed from the optional sid, U, and S using the
-`EncodePublicContext` utility function. Each of sid, U, and S is optional and
-defaults to the empty string b"". Applications MAY include additional public
-information by prepending or appending it to the returned value. The byte-level
+The public_context is the output of the `EncodePublicContext` utility function,
+which encodes four optional inputs: sid, U, S, and a byte string extra that
+carries any other public information that both parties bind to the session.
+Each of these inputs defaults to None.
+Public data that the initiator sends alongside its first message, such as its
+identifier, can be bound by including it in the public_context, e.g., in U or extra,
+since the responder receives it before responding. Data that the responder sends
+cannot be bound this way; an application can authenticate it after the protocol
+completes, e.g., under a key derived from the session key. The byte-level
 encoding produced by `EncodePublicContext`, along with the encodings of all
 protocol messages, is specified in {{encodings}}; the main body of this document
 describes protocol messages abstractly as tuples of named fields.
@@ -715,7 +719,7 @@ describes protocol messages abstractly as tuples of named fields.
 Along with its session key, each PAKE outputs a transcript hash th, computed with the TH function below.
 The th publicly binds to the public_context and to all protocol messages of
 the session.
-When a protocol in this document sequentially composes two sub-protocols, the later protocol uses the preceding's th as its public_context, binding them together.
+When a protocol in this document sequentially composes two sub-protocols, the later one binds the preceding one's th: Stage 2 of CPaceOQUAKE uses it as the sid in its public_context ({{CPaceOQUAKE}}), and password confirmation in the augmented PAKEs takes it as an input ({{pwconf}}).
 Applications can also use th to bind a higher-level protocol to a PAKE session.
 An implementation does not need to expose th to its callers.
 
@@ -950,7 +954,7 @@ The reason a parallel combination of CPace and OQUAKE does not achieve best-of-b
 For more information, see {{hybrid-design}}.
 
 The sequential combiner overcomes this limitation: it only requires Stage 1's PAKE to unconditionally hide the password.
-The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=th1.
+The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=EncodePublicContext(sid=th1).
 Stage 2 derives an effective password from (PRS, th1, SK1) and uses it throughout.
 The final session key is derived from Stage 2's session key, SK1, and Stage 2's transcript hash, which covers both stages.
 See the diagram below.
@@ -986,7 +990,7 @@ The server sends its CPace response along with its first OQUAKE message.
 After that, the client finishes CPace and responds to OQUAKE.
 
 Unlike OQUAKE, CPaceOQUAKE does not require a shared session identifier sid, although this is strongly recommended.
-The public_context of OQUAKE is CPace's transcript hash, which covers the public_context and the messages Ya and Yb.
+OQUAKE's public_context has CPace's transcript hash as its sid, which covers the public_context and the messages Ya and Yb.
 Since each party contributes a fresh Ya or Yb, it is unique to the session even if the application provides no sid.
 
 See the diagram below for an overview of the protocol flow.
@@ -1049,7 +1053,7 @@ def Init(PRS, public_context, secret_context):
 ## Server Response
 
 The server finishes CPace and initiates OQUAKE (Stage 2), using the CPace session key as OQUAKE's
-secret_context and the CPace transcript hash as OQUAKE's public_context.
+secret_context and the CPace transcript hash as the sid in OQUAKE's public_context.
 The server MUST abort if its received message does not have the correct length.
 
 ~~~
@@ -1073,7 +1077,8 @@ def Respond(PRS, public_context, secret_context, init_msg):
   Ya = init_msg
 
   key1, Yb, th1 = CPace.Respond(PRS, public_context, secret_context, Ya)
-  ctx2, oquake_init = OQUAKE.Init(PRS, th1, key1)
+  public_context2 = EncodePublicContext(sid=th1)
+  ctx2, oquake_init = OQUAKE.Init(PRS, public_context2, key1)
 
   resp_msg = (Yb, oquake_init)
 
@@ -1113,7 +1118,9 @@ def InitiatorFinish(PRS, public_context, secret_context, state, resp_msg):
   (Yb, oquake_init) = resp_msg
 
   key1, th1 = CPace.Finish(ctx1, public_context, Yb)
-  msg, key2, th2 = OQUAKE.Respond(PRS, th1, key1, oquake_init)
+  public_context2 = EncodePublicContext(sid=th1)
+  msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1,
+                                  oquake_init)
 
   prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
   client_key = KDF.Expand(prk, DST || "key", Nkey)
@@ -2443,8 +2450,8 @@ match. Otherwise, they obtain random keys. In exceptional cases, the protocol ab
 CPace derives its generator from PRS, a channel identifier (CI), and a session identifier (sid);
 CI may carry confidential information and is never sent on the wire, whereas sid is public and is
 additionally bound into the session key. Accordingly, CPace uses the secret_context as its CI and the
-public_context as its sid. CPace's sid is therefore the entire public_context, e.g.,
-`EncodePublicContext(sid, U, S)` ({{public-context-encoding}}), rather than the session identifier
+public_context as its sid. CPace's sid is therefore the entire public_context,
+`EncodePublicContext(sid, U, S, extra)` ({{public-context-encoding}}), rather than the session identifier
 sid itself.
 
 The functions below are parameterized by a group environment G and a hash function H, both as
@@ -2590,31 +2597,30 @@ framing.
 
 ## Public Context Encoding {#public-context-encoding}
 
-The `EncodePublicContext` function (see {{overview}}) encodes the optional
-session identifier sid and party identifiers U and S into a single byte string,
-using four-byte, big-endian length prefixes. Each of sid, U, and S is optional and
-defaults to the empty string b"".
+The `EncodePublicContext` function (see {{overview}}) encodes four optional
+inputs, the session identifier sid, the party identifiers U and S, and extra
+public information extra, into a single byte string, encoding each with
+`lv_encode`. Each input defaults to None, which is encoded as `lv_encode(b"")`.
 
 ~~~
 EncodePublicContext
 
 Input:
-- sid, session identifier, a byte string
-- U and S, client and server identifiers
+- sid, optional session identifier, a byte string
+- U and S, optional client and server identifiers, byte strings
+- extra, optional extra public information, a byte string
 
 Output:
 - public_context, the encoded public context, a byte string
 
-def EncodePublicContext(sid, U, S):
-  public_context =
-    int_to_bytes(len(sid), 4) || sid ||
-    int_to_bytes(len(U), 4) || U ||
-    int_to_bytes(len(S), 4) || S
+def EncodePublicContext(sid=None, U=None, S=None, extra=None):
+  public_context = lv_encode(sid) || lv_encode(U) ||
+                   lv_encode(S) || lv_encode(extra)
   return public_context
 ~~~
 
-Applications MAY include additional public information by prepending or appending
-it to the returned value.
+Since the protocols encode the public_context with `lv_encode` in key derivation,
+its total length is at most 65535 bytes.
 
 ## OQUAKE Message Encoding
 

@@ -52,6 +52,7 @@ def OS2IP(octets, skip_assert=False):
     return ret
 
 def lv_encode(x):
+    x = x or b""  # None is encoded as the empty string
     assert len(x) < (1 << 16)
     return I2OSP(len(x), 2) + x
 
@@ -60,9 +61,8 @@ def lv_decode(x):
         raise ValueError("lv_decode: invalid length")
     return x[2:]
 
-def EncodePublicContext(sid=None, U=None, S=None):
-    sid, U, S = sid or b"", U or b"", S or b""
-    return I2OSP(len(sid), 4) + sid + I2OSP(len(U), 4) + U + I2OSP(len(S), 4) + S
+def EncodePublicContext(sid=None, U=None, S=None, extra=None):
+    return lv_encode(sid) + lv_encode(U) + lv_encode(S) + lv_encode(extra)
 
 # When TRACE is a list, trace() appends (label, value) to it. The test vector
 # generator uses this to list intermediate values of the protocols.

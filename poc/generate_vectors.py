@@ -28,6 +28,7 @@ OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors")
 PRS = b"password"
 U = b"client"
 S = b"server"
+EXTRA = b"extra"
 SECRET_CONTEXT = b""
 
 LINE_LENGTH = 69
@@ -80,7 +81,7 @@ def oquake_vector(identifier, replay=None):
     params = CONFIGURATIONS[identifier]
     run = Run(identifier, replay)
     sid = run.inputs.random_bytes(16)
-    public_context = EncodePublicContext(sid, U, S)
+    public_context = EncodePublicContext(sid, U, S, EXTRA)
 
     state, init_msg = oquake_init(params, PRS, public_context, SECRET_CONTEXT, run.rng)
     resp_msg, key, th = oquake_respond(params, PRS, public_context, SECRET_CONTEXT, init_msg, run.rng)
@@ -88,7 +89,7 @@ def oquake_vector(identifier, replay=None):
 
     return {
         "name": "OQUAKE",
-        "inputs": {"PRS": PRS, "sid": sid, "U": U, "S": S, "public_context": public_context,
+        "inputs": {"PRS": PRS, "sid": sid, "U": U, "S": S, "extra": EXTRA, "public_context": public_context,
                    "secret_context": SECRET_CONTEXT},
         "randomness": run.randomness(),
         "intermediate": run.intermediate(["oquake_upk", "oquake_k"]),
@@ -101,7 +102,7 @@ def cpaceoquake_vector(identifier, replay=None):
     params = CONFIGURATIONS[identifier]
     run = Run(identifier, replay)
     sid = run.inputs.random_bytes(16)
-    public_context = EncodePublicContext(sid, U, S)
+    public_context = EncodePublicContext(sid, U, S, EXTRA)
 
     client_state, msg1 = cpaceoquake_init(params, PRS, public_context, SECRET_CONTEXT, run.rng)
     server_state, msg2 = cpaceoquake_respond(params, PRS, public_context, SECRET_CONTEXT, msg1, run.rng)
@@ -110,7 +111,7 @@ def cpaceoquake_vector(identifier, replay=None):
 
     return {
         "name": "CPaceOQUAKE",
-        "inputs": {"PRS": PRS, "sid": sid, "U": U, "S": S, "public_context": public_context,
+        "inputs": {"PRS": PRS, "sid": sid, "U": U, "S": S, "extra": EXTRA, "public_context": public_context,
                    "secret_context": SECRET_CONTEXT},
         "randomness": run.randomness(),
         "intermediate": run.intermediate(["cpace_ISK", "cpace_th", "oquake_upk", "oquake_k", "oquake_key"]),
@@ -124,7 +125,7 @@ def oquakeplus_vector(identifier, replay=None):
     run = Run(identifier, replay)
     sid = run.inputs.random_bytes(16)
     salt = run.inputs.random_bytes(32)
-    public_context = EncodePublicContext(sid, U, S)
+    public_context = EncodePublicContext(sid, U, S, EXTRA)
 
     v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
     reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
@@ -136,7 +137,7 @@ def oquakeplus_vector(identifier, replay=None):
 
     return {
         "name": "OQUAKE+",
-        "inputs": {"PRS": PRS, "salt": salt, "U": U, "S": S, "sid": sid, "public_context": public_context,
+        "inputs": {"PRS": PRS, "salt": salt, "U": U, "S": S, "sid": sid, "extra": EXTRA, "public_context": public_context,
                    "secret_context": SECRET_CONTEXT},
         "randomness": run.randomness(),
         "intermediate": run.intermediate(["v", "seed", "pk", "oquake_upk", "oquake_k", "oquake_key", "oquake_th", "pc_k"]),
@@ -151,9 +152,9 @@ def cpaceoquakeplus_run(identifier, name, client_PRS=PRS, replay=None):
     run = Run(name, replay)
     sid = run.inputs.random_bytes(16)
     salt = run.inputs.random_bytes(32)
-    public_context = EncodePublicContext(sid, U, S)
+    public_context = EncodePublicContext(sid, U, S, EXTRA)
 
-    inputs = {"PRS": PRS, "salt": salt, "U": U, "S": S, "sid": sid, "public_context": public_context,
+    inputs = {"PRS": PRS, "salt": salt, "U": U, "S": S, "sid": sid, "extra": EXTRA, "public_context": public_context,
               "secret_context": SECRET_CONTEXT}
     if client_PRS != PRS:
         inputs["client_PRS"] = client_PRS
@@ -221,7 +222,7 @@ def cpaceoquakeplus_vectors(identifier):
     run = Run(identifier)
     sid = run.inputs.random_bytes(16)
     salt = run.inputs.random_bytes(32)
-    public_context = EncodePublicContext(sid, U, S)
+    public_context = EncodePublicContext(sid, U, S, EXTRA)
     v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
     reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
     assert reg_msg == vectors[0]["messages"]["reg_msg"]

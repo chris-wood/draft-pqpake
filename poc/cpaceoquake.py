@@ -27,7 +27,8 @@ def cpaceoquake_respond(params, PRS: bytes, public_context: bytes, secret_contex
         raise ValueError("CPaceOQUAKE initiator message has an invalid length")
 
     key1, Yb, th1 = cpace_respond(params.cpace_params, PRS, public_context, secret_context, Ya, rng)
-    ctx2, oquake_init_msg = oquake_init(params.oquake_params, PRS, th1, key1, rng)
+    public_context2 = EncodePublicContext(sid=th1)
+    ctx2, oquake_init_msg = oquake_init(params.oquake_params, PRS, public_context2, key1, rng)
 
     resp_msg = lv_encode(Yb) + oquake_init_msg
 
@@ -39,7 +40,8 @@ def cpaceoquake_initiator_finish(params, PRS: bytes, public_context: bytes, secr
     (Yb, oquake_init_msg) = decode_cpaceoquake_resp(params, resp_msg)
 
     key1, th1 = cpace_finish(params.cpace_params, ctx1, public_context, Yb)
-    msg, key2, th2 = oquake_respond(params.oquake_params, PRS, th1, key1, oquake_init_msg, rng)
+    public_context2 = EncodePublicContext(sid=th1)
+    msg, key2, th2 = oquake_respond(params.oquake_params, PRS, public_context2, key1, oquake_init_msg, rng)
 
     prk = params.KDF.Extract(key2, params.DST + b"CPaceOQUAKE" + th2 + key1)
     client_key = params.KDF.Expand(prk, params.DST + b"key", params.Nkey)
