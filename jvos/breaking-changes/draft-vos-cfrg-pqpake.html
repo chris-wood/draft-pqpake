@@ -3553,7 +3553,9 @@ Each configuration has an identifier containing the protocol name, CPace group (
 Each names only the components the protocol uses, and a protocol that builds on another inherits that protocol's entries.
 As a result, each CPaceOQUAKE+ configuration combines the entries of the corresponding CPaceOQUAKE and OQUAKE+ configurations, with a hybrid KEM in place of ML-KEM as the password confirmation KEM.<a href="#section-9-3" class="pilcrow">¶</a></p>
 <p id="section-9-4">The parameters in <a href="#config-params" class="auto internal xref">Section 9.1</a> are common to all configurations.<a href="#section-9-4" class="pilcrow">¶</a></p>
-<p id="section-9-5">Each DST below is a randomly generated 32-byte string, given in hexadecimal.
+<p id="section-9-5">Each DST below is the SHA3-256 hash <span>[<a href="#FIPS202" class="cite xref">FIPS202</a>]</span> of the configuration's identifier,
+i.e., DST = SHA3-256(identifier), where the identifier is encoded in ASCII.
+The DST is the 32-byte hash value, given in hexadecimal.
 When one protocol builds on another, the DST of the outermost configuration applies
 throughout, including within the inner protocols. The DST
 values below are therefore alternatives, not values to be combined: an
@@ -3607,7 +3609,7 @@ no prefix is needed.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
               <p id="section-9.2.1-2.3.1">KDF: HKDF-SHA-256<a href="#section-9.2.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.2.1-2.4">
-              <p id="section-9.2.1-2.4.1">DST: 601ed384c5775ddd3021f51a4660fff24bf4eaa7845a958b2cade75289d184cd<a href="#section-9.2.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.2.1-2.4.1">DST: 3517debdf9fd6dac46bba0ed2c44cd88ed54aa24f66da1d3dbd044108382279c<a href="#section-9.2.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3629,7 +3631,7 @@ no prefix is needed.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
               <p id="section-9.2.2-2.3.1">KDF: HKDF-SHA-256<a href="#section-9.2.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.2.2-2.4">
-              <p id="section-9.2.2-2.4.1">DST: ca45261d9fe329b856389ebbf7f37ffa76c0034d8fc356454e1291d7d23e2045<a href="#section-9.2.2-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.2.2-2.4.1">DST: 03f8527c5faad4e3f01a42077ab96e8bfdeb0bda8938e7cd3cf8819a0e5b4a30<a href="#section-9.2.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3673,7 +3675,7 @@ same ML-KEM parameter set in OQUAKE and for password confirmation.<a href="#sect
               <p id="section-9.3.1-2.6.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.3.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.3.1-2.7">
-              <p id="section-9.3.1-2.7.1">DST: 284e89132c00ba4f49e66d0af9e63c4c8efa701ce4b66bb6fcf1ce9cc5c35be1<a href="#section-9.3.1-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.3.1-2.7.1">DST: 9df465c7995074c5e7109414fc5fbb55a4b085d07e2804ee62e9b77c32cc01d8<a href="#section-9.3.1-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3704,7 +3706,7 @@ same ML-KEM parameter set in OQUAKE and for password confirmation.<a href="#sect
               <p id="section-9.3.2-2.6.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1) <span>[<a href="#SCRYPT" class="cite xref">SCRYPT</a>]</span><a href="#section-9.3.2-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.3.2-2.7">
-              <p id="section-9.3.2-2.7.1">DST: 2a1a96e307871d45a9739c7193eeb04d6f52d17c67a52f762e5aae17df1ee5e6<a href="#section-9.3.2-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.3.2-2.7.1">DST: 42f3aad125f1d7cba6469d87a6e40bf5d4a647d7a74de9e64cb404474641e29f<a href="#section-9.3.2-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3743,7 +3745,7 @@ This corresponds to the <code>oquake-mlbuaskem1024</code> configuration.<a href=
               <p id="section-9.4.1-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.1-2.6">
-              <p id="section-9.4.1-2.6.1">DST: 443e3089985f0f8dddfb20cc5e8618f447bdcfe6dd39abb23911cd784c075120<a href="#section-9.4.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.1-2.6.1">DST: 4376e45164b77d12ea4d1a2e0ec94cbffea3c7ee185d98bb27c895dbfb90dab9<a href="#section-9.4.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3772,7 +3774,7 @@ This corresponds to the <code>oquake-mlbuaskem768</code> configuration.<a href="
               <p id="section-9.4.2-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.2-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.2-2.6">
-              <p id="section-9.4.2-2.6.1">DST: c2ef9d7f73324735ec5614f331fa49c86c05be3430996c46816fca59d778380b<a href="#section-9.4.2-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.2-2.6.1">DST: 10a563e8c87297f91b4664718b1e30dc5ecd6c7a666e0e38458def0bc9cec29e<a href="#section-9.4.2-2.6.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3801,7 +3803,7 @@ This corresponds to the <code>oquake-mlbuaskem1024</code> configuration.<a href=
               <p id="section-9.4.3-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.3-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.3-2.6">
-              <p id="section-9.4.3-2.6.1">DST: 1c8604e01071bc2bee8e4132399ded88a9f83c23ed8ab7130d2d2e0b597c0fb5<a href="#section-9.4.3-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.3-2.6.1">DST: 8a1b85904fd7790c24a31c7004fa04696dcc80e90697c9ead9a1263469bbcc59<a href="#section-9.4.3-2.6.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3850,7 +3852,7 @@ The latter is used by X-Wing.<a href="#section-9.5.1-1" class="pilcrow">¶</a></
               <p id="section-9.5.1-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.1-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.9">
-              <p id="section-9.5.1-2.9.1">DST: 7de162c387ba1bad9c790e7e56bd245d6753d045185cbc3972eba34ddac1a9db<a href="#section-9.5.1-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.9.1">DST: 026279b36eab750f6198447e2050773c59ed3ad33b852aa4edb1eda24904c331<a href="#section-9.5.1-2.9.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3888,7 +3890,7 @@ This corresponds to the <code>cpaceoquake-p384-mlbuaskem1024</code> configuratio
               <p id="section-9.5.2-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.2-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.9">
-              <p id="section-9.5.2-2.9.1">DST: d8fcdaf8c2c8c429a2ff93ff658d07050017487dc367d11cabb54f2a7dd2b5fd<a href="#section-9.5.2-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.9.1">DST: 2c78b145fe7bbbfdbdaafe3b0816bfdddcdc3f8cdefc0aecd0a5e6e9889dbc0a<a href="#section-9.5.2-2.9.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3926,7 +3928,7 @@ This corresponds to the <code>cpaceoquake-x25519-mlbuaskem768</code> configurati
               <p id="section-9.5.3-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.3-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.9">
-              <p id="section-9.5.3-2.9.1">DST: 07d746a69c979f51e46d0051f0878a05ac5ec457d93c72ec6b814f528aae46f2<a href="#section-9.5.3-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.9.1">DST: f9e3180dd0c92c50b7c4184aea0b3f68a31a62cd6fe5e0c85a4dc3b846e8de58<a href="#section-9.5.3-2.9.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3951,8 +3953,9 @@ This corresponds to the <code>cpaceoquake-x25519-mlbuaskem768</code> configurati
 as listed in the corresponding subsection above.<a href="#section-9.6-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.6-2.4">
-            <p id="section-9.6-2.4.1">DST <span class="bcp14">SHOULD</span> be a randomly generated 32-byte string, distinct from the DST of any
-other configuration.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-9.6-2.4.1">A configuration's identifier <span class="bcp14">MUST</span> be distinct from the identifier of any other
+configuration. Its DST <span class="bcp14">SHOULD</span> be derived from the identifier as for the configurations
+in this document, and <span class="bcp14">MUST</span> be distinct from the DST of any other configuration.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.6-2.5">
             <p id="section-9.6-2.5.1">A configuration <span class="bcp14">MUST</span> meet the following minimums, which follow from the analysis in <a href="#params" class="auto internal xref">Appendix A</a>:<a href="#section-9.6-2.5.1" class="pilcrow">¶</a></p>
