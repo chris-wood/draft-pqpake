@@ -1,36 +1,38 @@
 from typing import Any, Tuple
 
 from drbg import UnsafeDRBG
-from util import EncodePublicContext, OS2IP, assert_raises, lv_decode, lv_encode, trace, wrap_print, to_hex
+from util import EncodePublicContext, assert_raises, trace, wrap_print, to_hex
 from cpace import cpace_init, cpace_respond, cpace_finish, run_CPace
 from oquake import oquake_init, oquake_respond, oquake_finish, run_OQUAKE
 from deps import CPaceError
 
 
+def Ny(params) -> int:
+    # The length of an encoded group element, which for X25519 is field_size_bytes
+    return params.cpace_params.G.field_size_bytes
+
+
 def decode_cpaceoquake_resp(params, resp_msg: bytes) -> Tuple[bytes, bytes]:
-    if len(resp_msg) < 2:
+    if len(resp_msg) < Ny(params):
         raise ValueError("CPaceOQUAKE responder message has an invalid length")
-    L = OS2IP(resp_msg[0:2])
-    if L != params.cpace_params.G.field_size_bytes:
-        raise ValueError("CPaceOQUAKE responder message has an invalid length")
-    return resp_msg[2:2 + L], resp_msg[2 + L:]
+    return resp_msg[0:Ny(params)], resp_msg[Ny(params):]
 
 
 def cpaceoquake_init(params, PRS: bytes, public_context: bytes, secret_context: bytes, rng) -> Tuple[Any, bytes]:
     ctx1, Ya = cpace_init(params.cpace_params, PRS, public_context, secret_context, rng)
-    return ctx1, lv_encode(Ya)
+    return ctx1, Ya
 
 
 def cpaceoquake_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, init_msg: bytes, rng) -> Tuple[Any, bytes]:
-    Ya = lv_decode(init_msg)
-    if len(Ya) != params.cpace_params.G.field_size_bytes:
+    Ya = init_msg
+    if len(Ya) != Ny(params):
         raise ValueError("CPaceOQUAKE initiator message has an invalid length")
 
     key1, Yb, th1 = cpace_respond(params.cpace_params, PRS, public_context, secret_context, Ya, rng)
     public_context2 = EncodePublicContext(sid=th1)
     ctx2, oquake_init_msg = oquake_init(params.oquake_params, PRS, public_context2, key1, rng)
 
-    resp_msg = lv_encode(Yb) + oquake_init_msg
+    resp_msg = Yb + oquake_init_msg
 
     return (ctx2, key1), resp_msg
 
@@ -101,7 +103,7 @@ if __name__ == "__main__":
     assert client_key != server_key
 
     # Messages of the wrong length are rejected, and so is the neutral element as Ya or Yb.
-    neutral = lv_encode(params.cpace_params.G.I)
+    neutral = params.cpace_params.G.I
     assert_raises(ValueError, cpaceoquake_respond, params, b"password", b"", b"", init_msg[:-1], rng)
     assert_raises(CPaceError, cpaceoquake_respond, params, b"password", b"", b"", neutral, rng)
     assert_raises(ValueError, cpaceoquake_initiator_finish, params, b"password", b"", b"", client_state, resp_msg[:-1], rng)

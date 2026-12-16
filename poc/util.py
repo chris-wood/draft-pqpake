@@ -1,8 +1,6 @@
 #!/usr/local/bin/python3
 # vim: syntax=python
 
-import struct
-
 def zero_bytes(n):
     return bytearray([0] * n)
 
@@ -27,37 +25,13 @@ def to_hex(octet_string):
 
 to_bytes = lambda x: x if isinstance(x, bytes) else bytes(x, "utf-8")
 
-# defined in RFC 3447, section 4.1
-def I2OSP(val, length):
-    val = int(val)
-    if val < 0 or val >= (1 << (8 * length)):
-        raise ValueError("bad I2OSP call: val=%d length=%d" % (val, length))
-    ret = [0] * length
-    val_ = val
-    for idx in reversed(range(0, length)):
-        ret[idx] = val_ & 0xff
-        val_ = val_ >> 8
-    ret = struct.pack("=" + "B" * length, *ret)
-    assert OS2IP(ret, True) == val
-    return ret
-
-# defined in RFC 3447, section 4.2
-def OS2IP(octets, skip_assert=False):
-    ret = 0
-    for octet in struct.unpack("=" + "B" * len(octets), octets):
-        ret = ret << 8
-        ret += octet
-    if not skip_assert:
-        assert octets == I2OSP(ret, len(octets))
-    return ret
-
 def lv_encode(x):
     x = x or b""  # None is encoded as the empty string
     assert len(x) < (1 << 16)
-    return I2OSP(len(x), 2) + x
+    return len(x).to_bytes(2, "big") + x
 
 def lv_decode(x):
-    if len(x) < 2 or OS2IP(x[0:2]) != len(x) - 2:
+    if len(x) < 2 or int.from_bytes(x[0:2], "big") != len(x) - 2:
         raise ValueError("lv_decode: invalid length")
     return x[2:]
 

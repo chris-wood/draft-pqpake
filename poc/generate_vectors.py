@@ -20,7 +20,7 @@ from oquake import oquake_init, oquake_respond, oquake_finish
 from oquake_plus import oquakeplus_init, oquakeplus_respond, oquakeplus_finish, oquakeplus_verify
 from params import CONFIGURATIONS
 from pwconf import GenVerifier, encode_registration
-from util import EncodePublicContext, lv_encode
+from util import EncodePublicContext
 
 
 OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors")
@@ -226,7 +226,7 @@ def cpaceoquakeplus_vectors(identifier):
     v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
     reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
     assert reg_msg == vectors[0]["messages"]["reg_msg"]
-    msg1 = lv_encode(params.cpaceoquake_params.cpace_params.G.I)
+    msg1 = bytes(params.cpaceoquake_params.cpace_params.G.I)
     try:
         cpaceoquakeplus_respond(params, v, public_context, SECRET_CONTEXT, msg1, run.rng)
         assert False

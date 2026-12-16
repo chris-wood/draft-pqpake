@@ -1,7 +1,7 @@
 from typing import Any, Tuple
 
 from deps import AuthenticationError, TH
-from util import OS2IP, lv_encode, trace, xor
+from util import lv_encode, trace, xor
 
 
 def GenVerifierMaterial(params, PRS: bytes, salt: bytes, U: bytes, S: bytes) -> Tuple[bytes, bytes]:
@@ -42,9 +42,9 @@ def decode_registration(params, reg_msg: bytes) -> Tuple[bytes, bytes, bytes, by
     identifiers = []
     rest = reg_msg[64 + Nv + Npk:]
     for _ in range(2):
-        if len(rest) < 2 or len(rest) < 2 + OS2IP(rest[0:2]):
+        if len(rest) < 2 or len(rest) < 2 + int.from_bytes(rest[0:2], "big"):
             raise ValueError("registration message has an invalid length")
-        L = OS2IP(rest[0:2])
+        L = int.from_bytes(rest[0:2], "big")
         identifiers.append(rest[2:2 + L])
         rest = rest[2 + L:]
     if rest:

@@ -433,9 +433,6 @@ The following functions and operators are used throughout the document.
 - The associative binary operator `||` denotes concatenation of two byte strings.
 - The binary function `XOR(a, b)` denotes an element-wise XOR operation between
   two byte strings `a` and `b` of the same length.
-- The functions `bytes_to_int` and `int_to_bytes` convert
-  byte strings to and from non-negative integers. bytes_to_int and int_to_bytes
-  are implemented as OS2IP and I2OSP as described in {{!RFC8017}}, respectively.
 - The function `lv_encode` encodes a byte string with a two-byte, big-endian
   length prefix. For example, lv_encode((0x00, 0x01, 0x02)) = (0x00, 0x03, 0x00, 0x01, 0x02).
   The function `lv_decode` parses a byte string that is expected to be encoded
@@ -443,9 +440,9 @@ The following functions and operators are used throughout the document.
   `lv_decode((0x00, 0x03, 0x00, 0x01, 0x02)) = (0x00, 0x01, 0x02)`. Note that `lv_decode`
   can fail when the length of the actual bytes does not match that encoded in the
   prefix. For example, `lv_decode((0xFF, 0xFF, 0x00))` will fail.
-- The notation `bytes[l..h]` refers to the slice of byte array `bytes` starting
-  at index `l` and ending at index `h-1`. For example, given `bytes = (0x00, 0x01, 0x02)`, then `bytes[0..1] = 0x00` and `bytes[0..3] = (0x00, 0x01, 0x02)`. Similarly, the notation `bytes[l..]` refers to the slice of the byte
-  array `bytes` starting at `l` until the end of `bytes`, i.e., `bytes[l..] = bytes[l..len(bytes)]`.
+- The notation `bytes[l : h]` refers to the slice of byte array `bytes` starting
+  at index `l` and ending at index `h-1`. For example, given `bytes = (0x00, 0x01, 0x02)`, then `bytes[0 : 1] = 0x00` and `bytes[0 : 3] = (0x00, 0x01, 0x02)`. Similarly, the notation `bytes[l :]` refers to the slice of the byte
+  array `bytes` starting at `l` until the end of `bytes`, i.e., `bytes[l :] = bytes[l : len(bytes)]`.
 - The value `None` denotes an optional input that is not provided. Wherever such an
   input is used as a byte string, e.g., in a concatenation, it is equivalent to the
   empty string `b""`. In particular, `lv_encode(None) = lv_encode(b"") = (0x00, 0x00)`.
@@ -2683,20 +2680,23 @@ The OQUAKE+ response message is a password confirmation response.
 The CPaceOQUAKE initiator message `Ya`, produced by CPaceOQUAKE.Init ({{CPaceOQUAKE}}), is encoded as:
 
 ~~~
-init_msg = lv_encode(Ya)
+init_msg = Ya
 ~~~
 
-where `Ya` is a CPace initiator message. On receipt, `Ya = lv_decode(init_msg)`.
+where `Ya` is a CPace initiator message of `Ny` bytes, the length of an encoded
+element of the CPace group G. For CPACE-X25519-SHA512, Ny = 32. For
+short-Weierstrass groups, Ya and Yb use the uncompressed encoding that {{CPACE}}
+recommends.
 
 The CPaceOQUAKE responder message `(Yb, oquake_init)`, produced by CPaceOQUAKE.Respond, is encoded as:
 
 ~~~
-resp_msg = lv_encode(Yb) || oquake_init
+resp_msg = Yb || oquake_init
 ~~~
 
-where `Yb` is a CPace responder message and `oquake_init` is an OQUAKE initiator
-message. On receipt, `L = bytes_to_int(resp_msg[0..2])`, `Yb = resp_msg[2..2+L]`,
-and `oquake_init = resp_msg[2+L..]`.
+where `Yb` is a CPace responder message of `Ny` bytes and `oquake_init` is an
+OQUAKE initiator message. On receipt, `Yb = resp_msg[0 : Ny]` and
+`oquake_init = resp_msg[Ny :]`.
 
 The CPaceOQUAKE message `msg3`, produced by CPaceOQUAKE.InitiatorFinish, is an
 OQUAKE responder message, encoded as described in the OQUAKE message encoding
@@ -2780,8 +2780,8 @@ for the other configurations follow from their respective field lengths.
 
 | Message | Fields                | X25519, 1024 | P-384, 1024 | X25519, 768 |
 |---------|-----------------------|--------------|-------------|-------------|
-|  msg1   | CPace Ya              |      34      |      99     |      34     |
-|  msg2   | CPace Yb, s, T, rho   |     1694     |     1759    |     1303    |
+|  msg1   | CPace Ya              |      32      |      97     |      32     |
+|  msg2   | CPace Yb, s, T, rho   |     1692     |     1757    |     1301    |
 |  msg3   | ct, h                 |     1600     |     1600    |     1120    |
 |  msg4   | enc_c, client_confirm |     1184     |     1729    |     1184    |
 |  msg5   | server_confirm        |      32      |      32     |      32     |
