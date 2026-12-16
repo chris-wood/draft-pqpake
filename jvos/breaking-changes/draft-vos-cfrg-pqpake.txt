@@ -1276,31 +1276,34 @@ def InitiatorFinish(PRS, public_context, secret_context, state, resp_msg):
    employ a salt, a user account identifier, and an optional server
    identifier.  These identifiers identify the registration and do not
    have to be equal to any identifiers in the public_context; see
-   Section 11.4.2.  The material required for the verifier is generated
-   as follows:
+   Section 11.4.2.  GenVerifierMaterial first compresses PRS, U, and S
+   with the KDF, so that the KSF takes a fixed-length input.  The
+   material required for the verifier is generated as follows:
 
-GenVerifierMaterial
+   GenVerifierMaterial
 
-Input:
-- PRS, password-related string, a byte string
-- salt, client-specific salt, a byte string
-- U and S, client and server identifiers
+   Input:
+   - PRS, password-related string, a byte string
+   - salt, client-specific salt, a byte string
+   - U and S, client and server identifiers
 
-Output:
-- v, the first part of the verifier, a byte string of Nv bytes
-- seed, a KEM key-derivation seed, a byte string of KEM.Nseed bytes
+   Output:
+   - v, the first part of the verifier, a byte string of Nv bytes
+   - seed, a KEM key-derivation seed, a byte string of KEM.Nseed bytes
 
-Parameters:
-- KEM, a KEM instance
-- KSF, a parameterized KSF instance
-- DST, domain separation tag, a byte string
+   Parameters:
+   - KEM, a KEM instance
+   - KDF, a KDF instance
+   - KSF, a parameterized KSF instance
+   - DST, domain separation tag, a byte string
 
-def GenVerifierMaterial(PRS, salt, U, S):
-  material = KSF.Stretch(DST || lv_encode(PRS) || lv_encode(U) || lv_encode(S),
-                         salt, Nv + KEM.Nseed)
-  v = material[0:Nv]
-  seed = material[Nv:Nv + KEM.Nseed]
-  return v, seed
+   def GenVerifierMaterial(PRS, salt, U, S):
+     ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                             lv_encode(U) || lv_encode(S))
+     material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
+     v = material[0:Nv]
+     seed = material[Nv:Nv + KEM.Nseed]
+     return v, seed
 
    The KEM key pair is derived from the seed and kem_blind as follows:
 
@@ -2205,7 +2208,8 @@ def ResponderFinish(state, msg5):
           classical and quantum attackers (Appendix A.2), which excludes
           ML-KEM-512.
 
-       *  Nr >= 64, Nkc >= 32, Nv >= 32, and Nkey >= 32.
+       *  Nr >= 64, Nkc >= 32, Nv >= 32, Nkey >= 32, and the KDF's Nx >=
+          32.
 
        *  The CPace hash produces at least 32 bytes.
 
@@ -3003,7 +3007,8 @@ A.3.  Parameters for OQUAKE+
    In addition to the terms of the symmetric PAKE (Appendix A.2),
    Theorem 3 of [VJWYMS25] bounds the PAKE-to-aPAKE transformation with
    the following terms.  Here q_pb denotes the number of KSF
-   evaluations.  Together, these terms require Nv >= 32 and Nkc >= 32.
+   evaluations.  Together, these terms require Nv >= 32, Nkc >= 32, and
+   Nx >= 32 for the KDF.
 
    *  KEM security: the IND-CCA advantage of the KEM has a factor q_ses,
       which counts positions for a challenge instance, so we tighten
@@ -3015,6 +3020,13 @@ A.3.  Parameters for OQUAKE+
 
    *  Verifier collisions: q_pb^2 / 2^(8 * Nv + 1) requires Nv >= 32.
       Collision finding does not get a quantum speed-up.
+
+   *  KSF input collisions: collisions between the KSF inputs computed
+      in GenVerifierMaterial occur with probability q_KDF^2 / 2^(8 * Nx
+      + 1), which requires Nx >= 32.  Theorem 3 of [VJWYMS25] does not
+      have this term, but we include it because GenVerifierMaterial
+      compresses PRS, U, and S with the KDF before the KSF.  As for the
+      verifier, collision finding does not get a quantum speed-up.
 
    *  Confirmation value collisions: collisions between confirmation
       values occur with probability t^2 / 2^(8 * Nkc), which requires
@@ -3486,7 +3498,8 @@ Appendix E.  Test Vectors
 
    The intermediate values are listed by the following labels:
 
-   *  v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
+   *  ksf_input, v, seed, and pk: the values in GenVerifierMaterial and
+      GenVerifier
 
    *  cpace_ISK and cpace_th: the shared secret and transcript hash
       output by CPace

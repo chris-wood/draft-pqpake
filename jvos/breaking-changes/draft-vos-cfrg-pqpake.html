@@ -2764,7 +2764,8 @@ a protocol for registering clients.<a href="#section-8.1.1-1" class="pilcrow">¶
 <p id="section-8.1.1.1-1">Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
 To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
 These identifiers identify the registration and do not have to be equal to any identifiers in the public_context; see <a href="#asymmetric-identities" class="auto internal xref">Section 11.4.2</a>.
-The material required for the verifier is generated as follows:<a href="#section-8.1.1.1-1" class="pilcrow">¶</a></p>
+GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
+takes a fixed-length input. The material required for the verifier is generated as follows:<a href="#section-8.1.1.1-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-8.1.1.1-2">
 <pre>
 GenVerifierMaterial
@@ -2780,12 +2781,14 @@ Output:
 
 Parameters:
 - KEM, a KEM instance
+- KDF, a KDF instance
 - KSF, a parameterized KSF instance
 - DST, domain separation tag, a byte string
 
 def GenVerifierMaterial(PRS, salt, U, S):
-  material = KSF.Stretch(DST || lv_encode(PRS) || lv_encode(U) || lv_encode(S),
-                         salt, Nv + KEM.Nseed)
+  ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                          lv_encode(U) || lv_encode(S))
+  material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
   v = material[0:Nv]
   seed = material[Nv:Nv + KEM.Nseed]
   return v, seed
@@ -3959,7 +3962,7 @@ other configuration.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
 attackers (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>), which excludes ML-KEM-512.<a href="#section-9.6-2.5.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-9.6-2.5.2.2">
-                <p id="section-9.6-2.5.2.2.1">Nr &gt;= 64, Nkc &gt;= 32, Nv &gt;= 32, and Nkey &gt;= 32.<a href="#section-9.6-2.5.2.2.1" class="pilcrow">¶</a></p>
+                <p id="section-9.6-2.5.2.2.1">Nr &gt;= 64, Nkc &gt;= 32, Nv &gt;= 32, Nkey &gt;= 32, and the KDF's Nx &gt;= 32.<a href="#section-9.6-2.5.2.2.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-9.6-2.5.2.3">
                 <p id="section-9.6-2.5.2.3.1">The CPace hash produces at least 32 bytes.<a href="#section-9.6-2.5.2.3.1" class="pilcrow">¶</a></p>
@@ -4649,7 +4652,7 @@ Note that we ignore small constant factors.<a href="#appendix-A.1-1" class="pilc
 <p id="appendix-A.3-1">In addition to the terms of the symmetric PAKE (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>), Theorem 3 of
 <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> bounds the PAKE-to-aPAKE transformation with the following terms.
 Here <code>q_pb</code> denotes the number of KSF evaluations.
-Together, these terms require Nv &gt;= 32 and Nkc &gt;= 32.<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
+Together, these terms require Nv &gt;= 32, Nkc &gt;= 32, and Nx &gt;= 32 for the KDF.<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A.3-2.1">
             <p id="appendix-A.3-2.1.1">KEM security: the IND-CCA advantage of the KEM has a factor <code>q_ses</code>, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b &gt;= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.<a href="#appendix-A.3-2.1.1" class="pilcrow">¶</a></p>
@@ -4658,13 +4661,16 @@ Together, these terms require Nv &gt;= 32 and Nkc &gt;= 32.<a href="#appendix-A.
             <p id="appendix-A.3-2.2.1">Verifier collisions: <code>q_pb^2 / 2^(8 * Nv + 1)</code> requires Nv &gt;= 32. Collision finding does not get a quantum speed-up.<a href="#appendix-A.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.3">
-            <p id="appendix-A.3-2.3.1">Confirmation value collisions: collisions between confirmation values occur with probability <code>t^2 / 2^(8 * Nkc)</code>, which requires Nkc &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it as for the tag h in OQUAKE.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.3.1">KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability <code>q_KDF^2 / 2^(8 * Nx + 1)</code>, which requires Nx &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.4">
-            <p id="appendix-A.3-2.4.1">Guessing: guessing v or a confirmation value contributes <code>q_ses / 2^(8 * Nv - 2)</code> and <code>q_ses / 2^(8 * Nkc - 2)</code>, which require Nv &gt;= 16 and Nkc &gt;= 16 to achieve a security level of 128.<a href="#appendix-A.3-2.4.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.4.1">Confirmation value collisions: collisions between confirmation values occur with probability <code>t^2 / 2^(8 * Nkc)</code>, which requires Nkc &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it as for the tag h in OQUAKE.<a href="#appendix-A.3-2.4.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.5">
-            <p id="appendix-A.3-2.5.1">Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess (<a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.5.1">Guessing: guessing v or a confirmation value contributes <code>q_ses / 2^(8 * Nv - 2)</code> and <code>q_ses / 2^(8 * Nkc - 2)</code>, which require Nv &gt;= 16 and Nkc &gt;= 16 to achieve a security level of 128.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.3-2.6">
+            <p id="appendix-A.3-2.6.1">Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess (<a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.<a href="#appendix-A.3-2.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="appendix-A.3-3">[[EDITOR'S NOTE: The proof of this bound needs to be updated for the password confirmation in this document, which derives client_confirm from the encapsulated key, and derives the KEM key pair from the seed and kem_blind.]]<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
@@ -5181,7 +5187,7 @@ The randomness used to generate these test vectors corresponds to the following 
 <p id="appendix-E-3">The intermediate values are listed by the following labels:<a href="#appendix-E-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-E-4.1">
-          <p id="appendix-E-4.1.1">v, seed, and pk: the values in GenVerifierMaterial and GenVerifier<a href="#appendix-E-4.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-E-4.1.1">ksf_input, v, seed, and pk: the values in GenVerifierMaterial and GenVerifier<a href="#appendix-E-4.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-E-4.2">
           <p id="appendix-E-4.2.1">cpace_ISK and cpace_th: the shared secret and transcript hash output by CPace<a href="#appendix-E-4.2.1" class="pilcrow">¶</a></p>
