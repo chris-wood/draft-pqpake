@@ -1,8 +1,6 @@
 #!/usr/local/bin/python3
 # vim: syntax=python
 
-import struct
-
 def zero_bytes(n):
     return bytearray([0] * n)
 
@@ -27,42 +25,22 @@ def to_hex(octet_string):
 
 to_bytes = lambda x: x if isinstance(x, bytes) else bytes(x, "utf-8")
 
-# defined in RFC 3447, section 4.1
-def I2OSP(val, length):
-    val = int(val)
-    if val < 0 or val >= (1 << (8 * length)):
-        raise ValueError("bad I2OSP call: val=%d length=%d" % (val, length))
-    ret = [0] * length
-    val_ = val
-    for idx in reversed(range(0, length)):
-        ret[idx] = val_ & 0xff
-        val_ = val_ >> 8
-    ret = struct.pack("=" + "B" * length, *ret)
-    assert OS2IP(ret, True) == val
-    return ret
-
-# defined in RFC 3447, section 4.2
-def OS2IP(octets, skip_assert=False):
-    ret = 0
-    for octet in struct.unpack("=" + "B" * len(octets), octets):
-        ret = ret << 8
-        ret += octet
-    if not skip_assert:
-        assert octets == I2OSP(ret, len(octets))
-    return ret
-
 def lv_encode(x):
-    assert len(x) < (1 << 16)
-    return I2OSP(len(x), 2) + x
+    x = x or b""  # None is encoded as the empty string
+    if len(x) > 65535:
+        raise ValueError("lv_encode: input longer than 65535 bytes")
+    return len(x).to_bytes(2, "big") + x
 
 def lv_decode(x):
-    if len(x) < 2 or OS2IP(x[0:2]) != len(x) - 2:
+    if len(x) < 2 or int.from_bytes(x[0:2], "big") != len(x) - 2:
         raise ValueError("lv_decode: invalid length")
     return x[2:]
 
-def EncodePublicContext(sid=None, U=None, S=None):
-    sid, U, S = sid or b"", U or b"", S or b""
-    return I2OSP(len(sid), 4) + sid + I2OSP(len(U), 4) + U + I2OSP(len(S), 4) + S
+def EncodePublicContext(sid=None, U=None, S=None, extra=None):
+    public_context = lv_encode(sid) + lv_encode(U) + lv_encode(S) + lv_encode(extra)
+    if len(public_context) > 65535:
+        raise ValueError("EncodePublicContext: output longer than 65535 bytes")
+    return public_context
 
 # When TRACE is a list, trace() appends (label, value) to it. The test vector
 # generator uses this to list intermediate values of the protocols.

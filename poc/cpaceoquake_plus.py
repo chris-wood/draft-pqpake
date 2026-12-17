@@ -86,15 +86,15 @@ if __name__ == "__main__":
     v, pk, kem_blind = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
 
     # A client with the wrong password fails password confirmation.
-    client_state, msg1 = cpaceoquakeplus_init(params, b"other password", salt, b"U", b"S", b"", b"", rng)
-    server_state, msg2 = cpaceoquakeplus_respond(params, v, b"", b"", msg1, rng)
+    client_state, msg1 = cpaceoquakeplus_init(params, b"other password", salt, b"U", b"S", EncodePublicContext(), b"", rng)
+    server_state, msg2 = cpaceoquakeplus_respond(params, v, EncodePublicContext(), b"", msg1, rng)
     client_state, msg3 = cpaceoquakeplus_initiator_continue(params, client_state, msg2, rng)
     server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, kem_blind, rng)
     assert_raises(AuthenticationError, cpaceoquakeplus_initiator_finish, params, client_state, msg4)
 
     # The server rejects an incorrect confirmation value.
-    client_state, msg1 = cpaceoquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
-    server_state, msg2 = cpaceoquakeplus_respond(params, v, b"", b"", msg1, rng)
+    client_state, msg1 = cpaceoquakeplus_init(params, b"password", salt, b"U", b"S", EncodePublicContext(), b"", rng)
+    server_state, msg2 = cpaceoquakeplus_respond(params, v, EncodePublicContext(), b"", msg1, rng)
     client_state, msg3 = cpaceoquakeplus_initiator_continue(params, client_state, msg2, rng)
     server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, kem_blind, rng)
     _, msg5, _ = cpaceoquakeplus_initiator_finish(params, client_state, msg4)

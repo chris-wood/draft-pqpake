@@ -1,35 +1,38 @@
 from typing import Any, Tuple
 
 from drbg import UnsafeDRBG
-from util import EncodePublicContext, OS2IP, assert_raises, lv_decode, lv_encode, trace, wrap_print, to_hex
+from util import EncodePublicContext, assert_raises, trace, wrap_print, to_hex
 from cpace import cpace_init, cpace_respond, cpace_finish, run_CPace
 from oquake import oquake_init, oquake_respond, oquake_finish, run_OQUAKE
 from deps import CPaceError
 
 
+def Ny(params) -> int:
+    # The length of an encoded group element, which for X25519 is field_size_bytes
+    return params.cpace_params.G.field_size_bytes
+
+
 def decode_cpaceoquake_resp(params, resp_msg: bytes) -> Tuple[bytes, bytes]:
-    if len(resp_msg) < 2:
+    if len(resp_msg) < Ny(params):
         raise ValueError("CPaceOQUAKE responder message has an invalid length")
-    L = OS2IP(resp_msg[0:2])
-    if L != params.cpace_params.G.field_size_bytes:
-        raise ValueError("CPaceOQUAKE responder message has an invalid length")
-    return resp_msg[2:2 + L], resp_msg[2 + L:]
+    return resp_msg[0:Ny(params)], resp_msg[Ny(params):]
 
 
 def cpaceoquake_init(params, PRS: bytes, public_context: bytes, secret_context: bytes, rng) -> Tuple[Any, bytes]:
     ctx1, Ya = cpace_init(params.cpace_params, PRS, public_context, secret_context, rng)
-    return ctx1, lv_encode(Ya)
+    return ctx1, Ya
 
 
 def cpaceoquake_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, init_msg: bytes, rng) -> Tuple[Any, bytes]:
-    Ya = lv_decode(init_msg)
-    if len(Ya) != params.cpace_params.G.field_size_bytes:
+    Ya = init_msg
+    if len(Ya) != Ny(params):
         raise ValueError("CPaceOQUAKE initiator message has an invalid length")
 
     key1, Yb, th1 = cpace_respond(params.cpace_params, PRS, public_context, secret_context, Ya, rng)
-    ctx2, oquake_init_msg = oquake_init(params.oquake_params, PRS, th1, key1, rng)
+    public_context2 = EncodePublicContext(sid=th1)
+    ctx2, oquake_init_msg = oquake_init(params.oquake_params, PRS, public_context2, key1, rng)
 
-    resp_msg = lv_encode(Yb) + oquake_init_msg
+    resp_msg = Yb + oquake_init_msg
 
     return (ctx2, key1), resp_msg
 
@@ -39,7 +42,8 @@ def cpaceoquake_initiator_finish(params, PRS: bytes, public_context: bytes, secr
     (Yb, oquake_init_msg) = decode_cpaceoquake_resp(params, resp_msg)
 
     key1, th1 = cpace_finish(params.cpace_params, ctx1, public_context, Yb)
-    msg, key2, th2 = oquake_respond(params.oquake_params, PRS, th1, key1, oquake_init_msg, rng)
+    public_context2 = EncodePublicContext(sid=th1)
+    msg, key2, th2 = oquake_respond(params.oquake_params, PRS, public_context2, key1, oquake_init_msg, rng)
 
     prk = params.KDF.Extract(key2, params.DST + b"CPaceOQUAKE" + th2 + key1)
     client_key = params.KDF.Expand(prk, params.DST + b"key", params.Nkey)
@@ -92,17 +96,17 @@ if __name__ == "__main__":
     run_CPaceOQUAKE(params, rng, None)
 
     # With different passwords, both parties obtain unrelated keys.
-    client_state, init_msg = cpaceoquake_init(params, b"password", b"", b"", rng)
-    server_state, resp_msg = cpaceoquake_respond(params, b"other password", b"", b"", init_msg, rng)
-    client_key, finish_msg, _ = cpaceoquake_initiator_finish(params, b"password", b"", b"", client_state, resp_msg, rng)
+    client_state, init_msg = cpaceoquake_init(params, b"password", EncodePublicContext(), b"", rng)
+    server_state, resp_msg = cpaceoquake_respond(params, b"other password", EncodePublicContext(), b"", init_msg, rng)
+    client_key, finish_msg, _ = cpaceoquake_initiator_finish(params, b"password", EncodePublicContext(), b"", client_state, resp_msg, rng)
     server_key, _ = cpaceoquake_responder_finish(params, server_state, finish_msg, rng)
     assert client_key != server_key
 
     # Messages of the wrong length are rejected, and so is the neutral element as Ya or Yb.
-    neutral = lv_encode(params.cpace_params.G.I)
-    assert_raises(ValueError, cpaceoquake_respond, params, b"password", b"", b"", init_msg[:-1], rng)
-    assert_raises(CPaceError, cpaceoquake_respond, params, b"password", b"", b"", neutral, rng)
-    assert_raises(ValueError, cpaceoquake_initiator_finish, params, b"password", b"", b"", client_state, resp_msg[:-1], rng)
-    assert_raises(CPaceError, cpaceoquake_initiator_finish, params, b"password", b"", b"", client_state,
+    neutral = params.cpace_params.G.I
+    assert_raises(ValueError, cpaceoquake_respond, params, b"password", EncodePublicContext(), b"", init_msg[:-1], rng)
+    assert_raises(CPaceError, cpaceoquake_respond, params, b"password", EncodePublicContext(), b"", neutral, rng)
+    assert_raises(ValueError, cpaceoquake_initiator_finish, params, b"password", EncodePublicContext(), b"", client_state, resp_msg[:-1], rng)
+    assert_raises(CPaceError, cpaceoquake_initiator_finish, params, b"password", EncodePublicContext(), b"", client_state,
                   neutral + resp_msg[len(neutral):], rng)
     assert_raises(ValueError, cpaceoquake_responder_finish, params, server_state, finish_msg + b"\x00", rng)

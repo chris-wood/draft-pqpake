@@ -91,25 +91,30 @@ def cpaceoquakeplus_configuration(G, H, BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes)
     return CPaceOQUAKEPlusParameters(cpaceoquake_configuration(G, H, BUA_sKEM, DST), pwconf_configuration(KEM, DST))
 
 
+def DST(identifier: str) -> bytes:
+    # The DST of a configuration is the SHA3-256 hash of its identifier
+    return hashlib.sha3_256(identifier.encode("ascii")).digest()
+
+
 # The configurations of the specification, by identifier. The configurations
 # with P-384 are not implemented.
 CONFIGURATIONS = {
     "oquake-mlbuaskem1024": oquake_configuration(
-        MLBUASKEM1024(), bytes.fromhex("601ed384c5775ddd3021f51a4660fff24bf4eaa7845a958b2cade75289d184cd")),
+        MLBUASKEM1024(), DST("oquake-mlbuaskem1024")),
     "oquake-mlbuaskem768": oquake_configuration(
-        MLBUASKEM768(), bytes.fromhex("ca45261d9fe329b856389ebbf7f37ffa76c0034d8fc356454e1291d7d23e2045")),
+        MLBUASKEM768(), DST("oquake-mlbuaskem768")),
     "oquakeplus-mlbuaskem1024-mlkem1024": oquakeplus_configuration(
-        MLBUASKEM1024(), MLKEM1024(), bytes.fromhex("284e89132c00ba4f49e66d0af9e63c4c8efa701ce4b66bb6fcf1ce9cc5c35be1")),
+        MLBUASKEM1024(), MLKEM1024(), DST("oquakeplus-mlbuaskem1024-mlkem1024")),
     "oquakeplus-mlbuaskem768-mlkem768": oquakeplus_configuration(
-        MLBUASKEM768(), MLKEM768(), bytes.fromhex("2a1a96e307871d45a9739c7193eeb04d6f52d17c67a52f762e5aae17df1ee5e6")),
+        MLBUASKEM768(), MLKEM768(), DST("oquakeplus-mlbuaskem768-mlkem768")),
     "cpaceoquake-x25519-mlbuaskem1024": cpaceoquake_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM1024(), bytes.fromhex("443e3089985f0f8dddfb20cc5e8618f447bdcfe6dd39abb23911cd784c075120")),
+        G_X25519(), H_SHA512(), MLBUASKEM1024(), DST("cpaceoquake-x25519-mlbuaskem1024")),
     "cpaceoquake-x25519-mlbuaskem768": cpaceoquake_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM768(), bytes.fromhex("c2ef9d7f73324735ec5614f331fa49c86c05be3430996c46816fca59d778380b")),
+        G_X25519(), H_SHA512(), MLBUASKEM768(), DST("cpaceoquake-x25519-mlbuaskem768")),
     "cpaceoquakeplus-x25519-mlbuaskem1024-xwing": cpaceoquakeplus_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM1024(), XWingKEM(), bytes.fromhex("7de162c387ba1bad9c790e7e56bd245d6753d045185cbc3972eba34ddac1a9db")),
+        G_X25519(), H_SHA512(), MLBUASKEM1024(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem1024-xwing")),
     "cpaceoquakeplus-x25519-mlbuaskem768-xwing": cpaceoquakeplus_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM768(), XWingKEM(), bytes.fromhex("07d746a69c979f51e46d0051f0878a05ac5ec457d93c72ec6b814f528aae46f2")),
+        G_X25519(), H_SHA512(), MLBUASKEM768(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem768-xwing")),
 }
 
 # The preferred configuration of each protocol

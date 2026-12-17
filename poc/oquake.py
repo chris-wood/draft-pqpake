@@ -20,8 +20,8 @@ def decode_oquake_resp(params, resp_msg: bytes) -> Tuple[bytes, bytes]:
 
 
 def derive_effective_PRS(params, PRS: bytes, public_context: bytes, secret_context: bytes) -> bytes:
-    prk_ePRS = params.KDF.Extract(PRS, params.DST + b"OQUAKE-context" +
-                                  lv_encode(public_context) + lv_encode(secret_context))
+    prk_ePRS = params.KDF.Extract(params.DST + b"OQUAKE-context",
+                                  lv_encode(PRS) + lv_encode(public_context) + lv_encode(secret_context))
     return params.KDF.Expand(prk_ePRS, params.DST + b"effective_PRS", params.Nkey)
 
 
@@ -124,17 +124,27 @@ def run_OQUAKE(params, rng: UnsafeDRBG):
 
 
 if __name__ == "__main__":
+    import hashlib
     from params import oquake_params_default as params
 
     rng = UnsafeDRBG()
     run_OQUAKE(params, rng)
 
     # With different passwords, both parties obtain unrelated keys, but the same transcript hash.
-    state, init_msg = oquake_init(params, b"password", b"", b"", rng)
-    resp_msg, key_responder, th_responder = oquake_respond(params, b"other password", b"", b"", init_msg, rng)
+    state, init_msg = oquake_init(params, b"password", EncodePublicContext(), b"", rng)
+    resp_msg, key_responder, th_responder = oquake_respond(params, b"other password", EncodePublicContext(), b"", init_msg, rng)
     key_initiator, th_initiator = oquake_finish(params, state, resp_msg, rng)
     assert key_initiator != key_responder and th_initiator == th_responder
 
+    # Passwords that HMAC would treat as the same key yield different effective passwords.
+    for PRS in [b"pw", b"a" * 65]:
+        equivalent = PRS + b"\x00" if len(PRS) < 64 else hashlib.sha256(PRS).digest()
+        assert derive_effective_PRS(params, PRS, EncodePublicContext(), b"") != derive_effective_PRS(params, equivalent, EncodePublicContext(), b"")
+
+    # EncodePublicContext fails if a field or its output is longer than 65535 bytes.
+    assert_raises(ValueError, EncodePublicContext, b"x" * 65536)
+    assert_raises(ValueError, EncodePublicContext, b"x" * 40000, b"y" * 40000)
+
     # Messages of the wrong length are rejected.
-    assert_raises(ValueError, oquake_respond, params, b"password", b"", b"", init_msg[:-1], rng)
+    assert_raises(ValueError, oquake_respond, params, b"password", EncodePublicContext(), b"", init_msg[:-1], rng)
     assert_raises(ValueError, oquake_finish, params, state, resp_msg + b"\x00", rng)

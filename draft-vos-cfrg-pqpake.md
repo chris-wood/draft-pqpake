@@ -433,22 +433,20 @@ The following functions and operators are used throughout the document.
 - The associative binary operator `||` denotes concatenation of two byte strings.
 - The binary function `XOR(a, b)` denotes an element-wise XOR operation between
   two byte strings `a` and `b` of the same length.
-- The functions `bytes_to_int` and `int_to_bytes` convert
-  byte strings to and from non-negative integers. bytes_to_int and int_to_bytes
-  are implemented as OS2IP and I2OSP as described in {{!RFC8017}}, respectively.
 - The function `lv_encode` encodes a byte string with a two-byte, big-endian
   length prefix. For example, lv_encode((0x00, 0x01, 0x02)) = (0x00, 0x03, 0x00, 0x01, 0x02).
+  It fails if the byte string is longer than 65535 bytes.
   The function `lv_decode` parses a byte string that is expected to be encoded
   with a two-byte length preceding the remaining bytes, e.g.,
   `lv_decode((0x00, 0x03, 0x00, 0x01, 0x02)) = (0x00, 0x01, 0x02)`. Note that `lv_decode`
   can fail when the length of the actual bytes does not match that encoded in the
   prefix. For example, `lv_decode((0xFF, 0xFF, 0x00))` will fail.
-- The notation `bytes[l..h]` refers to the slice of byte array `bytes` starting
-  at index `l` and ending at index `h-1`. For example, given `bytes = (0x00, 0x01, 0x02)`, then `bytes[0..1] = 0x00` and `bytes[0..3] = (0x00, 0x01, 0x02)`. Similarly, the notation `bytes[l..]` refers to the slice of the byte
-  array `bytes` starting at `l` until the end of `bytes`, i.e., `bytes[l..] = bytes[l..len(bytes)]`.
+- The notation `bytes[l : h]` refers to the slice of byte array `bytes` starting
+  at index `l` and ending at index `h-1`. For example, given `bytes = (0x00, 0x01, 0x02)`, then `bytes[0 : 1] = 0x00` and `bytes[0 : 3] = (0x00, 0x01, 0x02)`. Similarly, the notation `bytes[l :]` refers to the slice of the byte
+  array `bytes` starting at `l` until the end of `bytes`, i.e., `bytes[l :] = bytes[l : len(bytes)]`.
 - The value `None` denotes an optional input that is not provided. Wherever such an
   input is used as a byte string, e.g., in a concatenation, it is equivalent to the
-  empty string `b""`.
+  empty string `b""`. In particular, `lv_encode(None) = lv_encode(b"") = (0x00, 0x00)`.
 
 All algorithms and procedures described in this document are laid out
 in a Python-like pseudocode. Each function takes a set of inputs and parameters
@@ -665,6 +663,7 @@ This specification uses a KDF with the following API and parameters:
 - Nx: The output size of the `Extract()` function in bytes.
 
 Where an input to a KDF or KSF concatenates several fields, each variable-length field is encoded with `lv_encode`, so that distinct field values always yield distinct inputs.
+Variable-length values are never used as the salt of `Extract`, since HMAC, which HKDF uses, maps some distinct keys to the same key, e.g., keys that differ only in trailing zero bytes.
 
 The security analysis of the protocols in this document models the KDF as a random
 oracle. The KDF MUST therefore be one that is reasonably modeled as a random oracle,
@@ -698,16 +697,25 @@ both parties agree on, such as an optional session identifier sid and optional
 client and server identifiers U and S (e.g., a device identifier, an IP address,
 or a URL). The secret_context binds confidential information shared by both
 parties, such as the session key of a preceding protocol stage; it is never sent
-on the wire. Both the public_context and the secret_context are optional; a party
-that does not use one passes the empty string b"" (equivalently, None). Two parties
-obtain matching session keys only if their PRS, public_context, and secret_context
-match. See {{identities}} for more discussion about the identities and how they are
-chosen in practice.
+on the wire. The secret_context is optional; a party that does not use one passes
+None. Two parties obtain matching session keys only if their PRS, public_context,
+and secret_context match. See {{identities}} for more discussion about the
+identities and how they are chosen in practice.
 
-The public_context is constructed from the optional sid, U, and S using the
-`EncodePublicContext` utility function. Each of sid, U, and S is optional and
-defaults to the empty string b"". Applications MAY include additional public
-information by prepending or appending it to the returned value. The byte-level
+The public_context is the output of the `EncodePublicContext` utility function,
+which encodes four optional inputs: sid, U, S, and a byte string extra that
+carries any other public information that both parties bind to the session.
+Each of these inputs defaults to None, so a party without public session
+information passes `EncodePublicContext()`.
+Public data that the initiator sends alongside its first message, such as offered
+parameters, can be bound by including it in extra, since the responder receives it
+before responding. Such data is only implicitly authenticated, so a party MUST NOT
+act on it before it has confirmed the session key. The augmented PAKEs confirm the
+session key during password confirmation; OQUAKE and CPaceOQUAKE do not, so an
+application that uses them has to confirm the key itself, e.g., by successfully
+processing a message protected with it. Data that the responder sends
+cannot be bound this way; an application can authenticate it after the protocol
+completes, e.g., under a key derived from the session key. The byte-level
 encoding produced by `EncodePublicContext`, along with the encodings of all
 protocol messages, is specified in {{encodings}}; the main body of this document
 describes protocol messages abstractly as tuples of named fields.
@@ -715,7 +723,7 @@ describes protocol messages abstractly as tuples of named fields.
 Along with its session key, each PAKE outputs a transcript hash th, computed with the TH function below.
 The th publicly binds to the public_context and to all protocol messages of
 the session.
-When a protocol in this document sequentially composes two sub-protocols, the later protocol uses the preceding's th as its public_context, binding them together.
+When a protocol in this document sequentially composes two sub-protocols, the later one binds the preceding one's th: Stage 2 of CPaceOQUAKE uses it as the sid in its public_context ({{CPaceOQUAKE}}), and password confirmation in the augmented PAKEs takes it as an input ({{pwconf}}).
 Applications can also use th to bind a higher-level protocol to a PAKE session.
 An implementation does not need to expose th to its callers.
 
@@ -791,7 +799,7 @@ OQUAKE.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -804,8 +812,9 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   (sk, pk) = BUA-sKEM.KeyGen()
@@ -839,7 +848,7 @@ OQUAKE.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the initiator's protocol message
 
@@ -856,8 +865,9 @@ Parameters:
 def Respond(PRS, public_context, secret_context, init_msg):
   (s, T, rho) = init_msg
 
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
@@ -950,7 +960,7 @@ The reason a parallel combination of CPace and OQUAKE does not achieve best-of-b
 For more information, see {{hybrid-design}}.
 
 The sequential combiner overcomes this limitation: it only requires Stage 1's PAKE to unconditionally hide the password.
-The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=th1.
+The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=EncodePublicContext(sid=th1).
 Stage 2 derives an effective password from (PRS, th1, SK1) and uses it throughout.
 The final session key is derived from Stage 2's session key, SK1, and Stage 2's transcript hash, which covers both stages.
 See the diagram below.
@@ -986,7 +996,7 @@ The server sends its CPace response along with its first OQUAKE message.
 After that, the client finishes CPace and responds to OQUAKE.
 
 Unlike OQUAKE, CPaceOQUAKE does not require a shared session identifier sid, although this is strongly recommended.
-The public_context of OQUAKE is CPace's transcript hash, which covers the public_context and the messages Ya and Yb.
+OQUAKE's public_context has CPace's transcript hash as its sid, which covers the public_context and the messages Ya and Yb.
 Since each party contributes a fresh Ya or Yb, it is unique to the session even if the application provides no sid.
 
 See the diagram below for an overview of the protocol flow.
@@ -1031,7 +1041,7 @@ CPaceOQUAKE.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -1049,7 +1059,7 @@ def Init(PRS, public_context, secret_context):
 ## Server Response
 
 The server finishes CPace and initiates OQUAKE (Stage 2), using the CPace session key as OQUAKE's
-secret_context and the CPace transcript hash as OQUAKE's public_context.
+secret_context and the CPace transcript hash as the sid in OQUAKE's public_context.
 The server MUST abort if its received message does not have the correct length.
 
 ~~~
@@ -1057,7 +1067,7 @@ CPaceOQUAKE.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the message received from the client
 
@@ -1073,7 +1083,8 @@ def Respond(PRS, public_context, secret_context, init_msg):
   Ya = init_msg
 
   key1, Yb, th1 = CPace.Respond(PRS, public_context, secret_context, Ya)
-  ctx2, oquake_init = OQUAKE.Init(PRS, th1, key1)
+  public_context2 = EncodePublicContext(sid=th1)
+  ctx2, oquake_init = OQUAKE.Init(PRS, public_context2, key1)
 
   resp_msg = (Yb, oquake_init)
 
@@ -1092,7 +1103,7 @@ CPaceOQUAKE.InitiatorFinish
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - state, the state generated by CPaceOQUAKE.Init
 - resp_msg, the message received from the server
@@ -1113,7 +1124,9 @@ def InitiatorFinish(PRS, public_context, secret_context, state, resp_msg):
   (Yb, oquake_init) = resp_msg
 
   key1, th1 = CPace.Finish(ctx1, public_context, Yb)
-  msg, key2, th2 = OQUAKE.Respond(PRS, th1, key1, oquake_init)
+  public_context2 = EncodePublicContext(sid=th1)
+  msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1,
+                                  oquake_init)
 
   prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
   client_key = KDF.Expand(prk, DST || "key", Nkey)
@@ -1165,6 +1178,8 @@ OQUAKE+ ({{oquakeplus}}) applies it to OQUAKE, and CPaceOQUAKE+ ({{CPaceOQUAKEpl
 The transformation transforms a symmetric PAKE into an asymmetric (augmented) PAKE, in which the
 server stores a verifier for the client's password, instead of the password itself.
 It is a close variant of the `augmented PAKE' constructions presented in {{LLH24}} and in {{Gu24}}.
+The functions in this section use the configuration's PC-KDF, PC-KSF, and KEM as their KDF, KSF, and KEM,
+whereas the symmetric PAKE uses the PAKE-KDF ({{configurations}}).
 
 The verifier consists of three parts, derived from the output of a key stretching function on the client's password and a random secret.
 The first Nv bytes of the KSF output are denoted v, which makes up the first part of the verifier.
@@ -1204,7 +1219,8 @@ a protocol for registering clients.
 Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
 To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
 These identifiers identify the registration and do not have to be equal to any identifiers in the public_context; see {{asymmetric-identities}}.
-The material required for the verifier is generated as follows:
+GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
+takes a fixed-length input. The material required for the verifier is generated as follows:
 
 ~~~
 GenVerifierMaterial
@@ -1220,12 +1236,14 @@ Output:
 
 Parameters:
 - KEM, a KEM instance
+- KDF, a KDF instance
 - KSF, a parameterized KSF instance
 - DST, domain separation tag, a byte string
 
 def GenVerifierMaterial(PRS, salt, U, S):
-  material = KSF.Stretch(DST || lv_encode(PRS) || lv_encode(U) || lv_encode(S),
-                         salt, Nv + KEM.Nseed)
+  ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                          lv_encode(U) || lv_encode(S))
+  material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
   v = material[0:Nv]
   seed = material[Nv:Nv + KEM.Nseed]
   return v, seed
@@ -1492,7 +1510,7 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -1518,7 +1536,7 @@ OQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the initiator's protocol message
 - pk, part of the client's registered verifier, a KEM public key
@@ -1665,7 +1683,7 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -1690,7 +1708,7 @@ CPaceOQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the message received from the client
 
@@ -1833,7 +1851,9 @@ As a result, each CPaceOQUAKE+ configuration combines the entries of the corresp
 
 The parameters in {{config-params}} are common to all configurations.
 
-Each DST below is a randomly generated 32-byte string, given in hexadecimal.
+Each DST below is the SHA3-256 hash {{FIPS202}} of the configuration's identifier,
+i.e., DST = SHA3-256(identifier), where the identifier is encoded in ASCII.
+The DST is the 32-byte hash value, given in hexadecimal.
 When one protocol builds on another, the DST of the outermost configuration applies
 throughout, including within the inner protocols. The DST
 values below are therefore alternatives, not values to be combined: an
@@ -1863,7 +1883,7 @@ This is the preferred configuration ({{params-oquake}}).
 - Identifier: `oquake-mlbuaskem1024`
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - KDF: HKDF-SHA-256
-- DST: 601ed384c5775ddd3021f51a4660fff24bf4eaa7845a958b2cade75289d184cd
+- DST: 3517debdf9fd6dac46bba0ed2c44cd88ed54aa24f66da1d3dbd044108382279c
 
 ### OQUAKE with ML-KEM-768 {#config-oquake-mlbuaskem768}
 
@@ -1872,7 +1892,7 @@ This configuration can be considered when the bandwidth cost would otherwise be 
 - Identifier: `oquake-mlbuaskem768`
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - KDF: HKDF-SHA-256
-- DST: ca45261d9fe329b856389ebbf7f37ffa76c0034d8fc356454e1291d7d23e2045
+- DST: 03f8527c5faad4e3f01a42077ab96e8bfdeb0bda8938e7cd3cf8819a0e5b4a30
 
 ## OQUAKE+ {#config-oquakeplus}
 
@@ -1893,7 +1913,7 @@ This is the preferred configuration ({{params-oquake}}).
 - KEM: ML-KEM-1024 {{FIPS203}}, where Nseed = 64, Nct = 1568, and Npk = 1568.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 284e89132c00ba4f49e66d0af9e63c4c8efa701ce4b66bb6fcf1ce9cc5c35be1
+- DST: 9df465c7995074c5e7109414fc5fbb55a4b085d07e2804ee62e9b77c32cc01d8
 
 ### OQUAKE+ with ML-KEM-768 {#config-oquakeplus-mlbuaskem768-mlkem768}
 
@@ -1905,7 +1925,7 @@ This configuration can be considered when the bandwidth cost would otherwise be 
 - KEM: ML-KEM-768 {{FIPS203}}, where Nseed = 64, Nct = 1088, and Npk = 1184.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1) {{!SCRYPT=RFC7914}}
-- DST: 2a1a96e307871d45a9739c7193eeb04d6f52d17c67a52f762e5aae17df1ee5e6
+- DST: 42f3aad125f1d7cba6469d87a6e40bf5d4a647d7a74de9e64cb404474641e29f
 
 ## CPaceOQUAKE {#config-cpaceoquake}
 
@@ -1921,9 +1941,10 @@ This corresponds to the `oquake-mlbuaskem1024` configuration.
 - Identifier: `cpaceoquake-x25519-mlbuaskem1024`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
+- Ny: 32
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: 443e3089985f0f8dddfb20cc5e8618f447bdcfe6dd39abb23911cd784c075120
+- DST: 4376e45164b77d12ea4d1a2e0ec94cbffea3c7ee185d98bb27c895dbfb90dab9
 
 ### CPaceOQUAKE with X25519 and ML-KEM-768 {#config-cpaceoquake-x25519-mlbuaskem768}
 
@@ -1933,9 +1954,10 @@ This corresponds to the `oquake-mlbuaskem768` configuration.
 - Identifier: `cpaceoquake-x25519-mlbuaskem768`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
+- Ny: 32
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: c2ef9d7f73324735ec5614f331fa49c86c05be3430996c46816fca59d778380b
+- DST: 10a563e8c87297f91b4664718b1e30dc5ecd6c7a666e0e38458def0bc9cec29e
 
 ### CPaceOQUAKE with P-384 and ML-KEM-1024 {#config-cpaceoquake-p384-mlbuaskem1024}
 
@@ -1945,9 +1967,10 @@ This corresponds to the `oquake-mlbuaskem1024` configuration.
 - Identifier: `cpaceoquake-p384-mlbuaskem1024`
 - CPace-Group: CPACE-P384_XMD:SHA-384_SSWU_NU_-SHA384 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-384
+- Ny: 97
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
-- DST: 1c8604e01071bc2bee8e4132399ded88a9f83c23ed8ab7130d2d2e0b597c0fb5
+- DST: 8a1b85904fd7790c24a31c7004fa04696dcc80e90697c9ead9a1263469bbcc59
 
 ## CPaceOQUAKE+ {#config-cpaceoquakeplus}
 
@@ -1964,12 +1987,13 @@ The latter is used by X-Wing.
 - Identifier: `cpaceoquakeplus-x25519-mlbuaskem1024-xwing`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
+- Ny: 32
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 7de162c387ba1bad9c790e7e56bd245d6753d045185cbc3972eba34ddac1a9db
+- DST: 026279b36eab750f6198447e2050773c59ed3ad33b852aa4edb1eda24904c331
 
 ### CPaceOQUAKE+ with P-384, ML-KEM-1024, and MLKEM1024-P384 {#config-cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384}
 
@@ -1979,12 +2003,13 @@ This corresponds to the `cpaceoquake-p384-mlbuaskem1024` configuration.
 - Identifier: `cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384`
 - CPace-Group: CPACE-P384_XMD:SHA-384_SSWU_NU_-SHA384 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-384
+- Ny: 97
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: MLKEM1024-P384 {{CONCRETE-HYBRID-KEMS}}, where Nseed = 32, Nct = 1665, and Npk = 1665.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: d8fcdaf8c2c8c429a2ff93ff658d07050017487dc367d11cabb54f2a7dd2b5fd
+- DST: 2c78b145fe7bbbfdbdaafe3b0816bfdddcdc3f8cdefc0aecd0a5e6e9889dbc0a
 
 ### CPaceOQUAKE+ with X25519, ML-KEM-768, and X-Wing {#config-cpaceoquakeplus-x25519-mlbuaskem768-xwing}
 
@@ -1994,12 +2019,13 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 - Identifier: `cpaceoquakeplus-x25519-mlbuaskem768-xwing`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
+- Ny: 32
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 07d746a69c979f51e46d0051f0878a05ac5ec457d93c72ec6b814f528aae46f2
+- DST: f9e3180dd0c92c50b7c4184aea0b3f68a31a62cd6fe5e0c85a4dc3b846e8de58
 
 
 ## Defining New Configurations
@@ -2010,12 +2036,15 @@ Other documents can define configurations as needed for their use case, subject 
 2. The parameters must be chosen so they correspond with this KEM. E.g., Nseed must have the correct length.
 3. A configuration MUST specify every component used by the protocol it configures,
    as listed in the corresponding subsection above.
-4. DST SHOULD be a randomly generated 32-byte string, distinct from the DST of any
-   other configuration.
+4. A configuration's identifier MUST be distinct from the identifier of any other
+   configuration, and its DST MUST be the SHA3-256 hash of its identifier, as for the
+   configurations in this document. Since no registry enforces this, a configuration
+   defined in another document SHOULD use an identifier that starts with a name unique
+   to that document.
 5. A configuration MUST meet the following minimums, which follow from the analysis in {{params}}:
    - The BUA-sKEM and the KEM achieve b >= 128 against both classical and quantum
      attackers ({{params-oquake}}), which excludes ML-KEM-512.
-   - Nr >= 64, Nkc >= 32, Nv >= 32, and Nkey >= 32.
+   - Nr >= 64, Nkc >= 32, Nv >= 32, Nkey >= 32, and the KDF's Nx >= 32.
    - The CPace hash produces at least 32 bytes.
    - For ML-BUA-sKEM, Kemeleon.t >= 132, or another encoding whose statistical distance
      from uniform is at most 2^-128 per public key ({{params-oquake}}).
@@ -2368,7 +2397,14 @@ It is currently hard to obtain concrete protocol security estimates against quan
 
 ## Conventions {#params-conventions}
 
-In the subsections below, `q_ses` denotes the number of sessions and `q_X` the number of queries to random oracle X.
+In the subsections below, the following values count the attacker's queries:
+
+- `q_ses`: the number of sessions.
+- `q_H1` and `q_H2`: the numbers of queries to the two random oracles of OQUAKE's Feistel network, which derive T_pad and s_pad.
+- `q_H`: the number of queries to the random oracle in the bounds for CPaceOQUAKE ({{params-cpaceoquake}}).
+- `q_pb`: the number of KSF evaluations.
+- `q_KDF`: the number of KDF queries.
+
 The sum of all these `q_*` values is at most t.
 A term meets the target if it is at most t/2^128 for every t up to 2^128.
 In particular, a term t^k / 2^n meets the target if n >= 128 * k.
@@ -2402,11 +2438,11 @@ The analysis of NoIC {{ABJ25}}, applied to the split public key of OQUAKE as in 
 
 In addition to the terms of the symmetric PAKE ({{params-oquake}}), Theorem 3 of
 {{VJWYMS25}} bounds the PAKE-to-aPAKE transformation with the following terms.
-Here `q_pb` denotes the number of KSF evaluations.
-Together, these terms require Nv >= 32 and Nkc >= 32.
+Together, these terms require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 
 - KEM security: the IND-CCA advantage of the KEM has a factor `q_ses`, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b >= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.
 - Verifier collisions: `q_pb^2 / 2^(8 * Nv + 1)` requires Nv >= 32. Collision finding does not get a quantum speed-up.
+- KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability `q_KDF^2 / 2^(8 * Nx + 1)`, which requires Nx >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.
 - Confirmation value collisions: collisions between confirmation values occur with probability `t^2 / 2^(8 * Nkc)`, which requires Nkc >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it as for the tag h in OQUAKE.
 - Guessing: guessing v or a confirmation value contributes `q_ses / 2^(8 * Nv - 2)` and `q_ses / 2^(8 * Nkc - 2)`, which require Nv >= 16 and Nkc >= 16 to achieve a security level of 128.
 - Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess ({{timing-and-tempo}}). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.
@@ -2442,10 +2478,11 @@ match. Otherwise, they obtain random keys. In exceptional cases, the protocol ab
 
 CPace derives its generator from PRS, a channel identifier (CI), and a session identifier (sid);
 CI may carry confidential information and is never sent on the wire, whereas sid is public and is
-additionally bound into the session key. Accordingly, CPace uses the secret_context as its CI and the
-public_context as its sid. CPace's sid is therefore the entire public_context, e.g.,
-`EncodePublicContext(sid, U, S)` ({{public-context-encoding}}), rather than the session identifier
-sid itself.
+additionally bound into the session key. Accordingly, CPace uses DST || secret_context as its CI and the
+public_context as its sid. CPace's sid is therefore the entire public_context,
+`EncodePublicContext(sid, U, S, extra)` ({{public-context-encoding}}), rather than the session identifier
+sid itself. The DST separates these CPace sessions from those of other configurations, and from uses of
+CPace outside this document, with the same PRS and public_context.
 
 The functions below are parameterized by a group environment G and a hash function H, both as
 specified in {{CPACE}}. From G, they use `G.calculate_generator`, `G.sample_scalar`,
@@ -2463,7 +2500,7 @@ CPace.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -2475,9 +2512,11 @@ Output:
 Parameters:
 - G, a group environment as specified in CPace
 - H, a hash function as specified in CPace
+- DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   ya = G.sample_scalar()
   Ya = G.scalar_mult(ya, g)
   return State(ya, Ya), Ya
@@ -2497,7 +2536,7 @@ CPace.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - Ya, public point, received from the initiator
 
@@ -2516,7 +2555,8 @@ Exceptions:
 - CPaceError, raised when an invalid value was encountered in CPace
 
 def Respond(PRS, public_context, secret_context, Ya):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   yb = G.sample_scalar()
   Yb = G.scalar_mult(yb, g)
 
@@ -2541,7 +2581,7 @@ CPace.Finish
 
 Input:
 - state, opaque state produced by CPace.Init, comprising (ya, Ya)
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - Yb, public point, received from the responder
 
 Output:
@@ -2590,31 +2630,30 @@ framing.
 
 ## Public Context Encoding {#public-context-encoding}
 
-The `EncodePublicContext` function (see {{overview}}) encodes the optional
-session identifier sid and party identifiers U and S into a single byte string,
-using four-byte, big-endian length prefixes. Each of sid, U, and S is optional and
-defaults to the empty string b"".
+The `EncodePublicContext` function (see {{overview}}) encodes four optional
+inputs, the session identifier sid, the party identifiers U and S, and extra
+public information extra, into a single byte string, encoding each with
+`lv_encode`. Each input defaults to None, which is encoded as `lv_encode(b"")`.
 
 ~~~
 EncodePublicContext
 
 Input:
-- sid, session identifier, a byte string
-- U and S, client and server identifiers
+- sid, optional session identifier, a byte string
+- U and S, optional client and server identifiers, byte strings
+- extra, optional extra public information, a byte string
 
 Output:
 - public_context, the encoded public context, a byte string
 
-def EncodePublicContext(sid, U, S):
-  public_context =
-    int_to_bytes(len(sid), 4) || sid ||
-    int_to_bytes(len(U), 4) || U ||
-    int_to_bytes(len(S), 4) || S
+def EncodePublicContext(sid=None, U=None, S=None, extra=None):
+  public_context = lv_encode(sid) || lv_encode(U) ||
+                   lv_encode(S) || lv_encode(extra)
   return public_context
 ~~~
 
-Applications MAY include additional public information by prepending or appending
-it to the returned value.
+EncodePublicContext MUST fail if any of its inputs or its output is longer than
+65535 bytes, since the protocols encode the public_context with `lv_encode` in key derivation.
 
 ## OQUAKE Message Encoding
 
@@ -2677,20 +2716,23 @@ The OQUAKE+ response message is a password confirmation response.
 The CPaceOQUAKE initiator message `Ya`, produced by CPaceOQUAKE.Init ({{CPaceOQUAKE}}), is encoded as:
 
 ~~~
-init_msg = lv_encode(Ya)
+init_msg = Ya
 ~~~
 
-where `Ya` is a CPace initiator message. On receipt, `Ya = lv_decode(init_msg)`.
+where `Ya` is a CPace initiator message of `Ny` bytes, the length of an encoded
+element of the CPace group G, which each configuration lists ({{configurations}}).
+For short-Weierstrass groups, Ya and Yb MUST use the uncompressed encoding, which
+{{CPACE}} recommends.
 
 The CPaceOQUAKE responder message `(Yb, oquake_init)`, produced by CPaceOQUAKE.Respond, is encoded as:
 
 ~~~
-resp_msg = lv_encode(Yb) || oquake_init
+resp_msg = Yb || oquake_init
 ~~~
 
-where `Yb` is a CPace responder message and `oquake_init` is an OQUAKE initiator
-message. On receipt, `L = bytes_to_int(resp_msg[0..2])`, `Yb = resp_msg[2..2+L]`,
-and `oquake_init = resp_msg[2+L..]`.
+where `Yb` is a CPace responder message of `Ny` bytes and `oquake_init` is an
+OQUAKE initiator message. On receipt, `Yb = resp_msg[0 : Ny]` and
+`oquake_init = resp_msg[Ny :]`.
 
 The CPaceOQUAKE message `msg3`, produced by CPaceOQUAKE.InitiatorFinish, is an
 OQUAKE responder message, encoded as described in the OQUAKE message encoding
@@ -2774,8 +2816,8 @@ for the other configurations follow from their respective field lengths.
 
 | Message | Fields                | X25519, 1024 | P-384, 1024 | X25519, 768 |
 |---------|-----------------------|--------------|-------------|-------------|
-|  msg1   | CPace Ya              |      34      |      99     |      34     |
-|  msg2   | CPace Yb, s, T, rho   |     1694     |     1759    |     1303    |
+|  msg1   | CPace Ya              |      32      |      97     |      32     |
+|  msg2   | CPace Yb, s, T, rho   |     1692     |     1757    |     1301    |
 |  msg3   | ct, h                 |     1600     |     1600    |     1120    |
 |  msg4   | enc_c, client_confirm |     1184     |     1729    |     1184    |
 |  msg5   | server_confirm        |      32      |      32     |      32     |
@@ -2800,7 +2842,7 @@ The randomness used to generate these test vectors corresponds to the following 
 
 The intermediate values are listed by the following labels:
 
-- v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
+- ksf_input, v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
 - cpace_ISK and cpace_th: the shared secret and transcript hash output by CPace
 - oquake_upk: the BUA-sKEM public key generated in OQUAKE.Init
 - oquake_k: the BUA-sKEM shared secret in OQUAKE
