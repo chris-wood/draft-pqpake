@@ -2431,7 +2431,7 @@ The analysis of NoIC {{ABJ25}}, applied to the split public key of OQUAKE as in 
 
 In addition to the terms of the symmetric PAKE ({{params-oquake}}), Theorem 3 of
 {{VJWYMS25}} bounds the PAKE-to-aPAKE transformation with the following terms.
-Here `q_pb` denotes the number of KSF evaluations.
+Here `q_pb` denotes the number of KSF evaluations and `q_KDF` the number of KDF queries.
 Together, these terms require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 
 - KEM security: the IND-CCA advantage of the KEM has a factor `q_ses`, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b >= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.
