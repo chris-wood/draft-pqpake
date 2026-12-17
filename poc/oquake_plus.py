@@ -77,17 +77,17 @@ if __name__ == "__main__":
     v, pk, kem_blind = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
 
     # A client with the wrong password fails password confirmation.
-    client_state, init_msg = oquakeplus_init(params, b"other password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    client_state, init_msg = oquakeplus_init(params, b"other password", salt, b"U", b"S", EncodePublicContext(), b"", rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, EncodePublicContext(), b"", init_msg, pk, kem_blind, rng)
     assert_raises(AuthenticationError, oquakeplus_finish, params, client_state, resp_msg, rng)
 
     # The server rejects an incorrect confirmation value.
-    client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", EncodePublicContext(), b"", rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, EncodePublicContext(), b"", init_msg, pk, kem_blind, rng)
     _, response, _ = oquakeplus_finish(params, client_state, resp_msg, rng)
     assert_raises(AuthenticationError, oquakeplus_verify, server_state, bytes(len(response)))
 
     # A challenge of the wrong length is rejected.
-    client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", EncodePublicContext(), b"", rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, EncodePublicContext(), b"", init_msg, pk, kem_blind, rng)
     assert_raises(ValueError, oquakeplus_finish, params, client_state, resp_msg[:-1], rng)

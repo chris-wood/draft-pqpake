@@ -96,17 +96,17 @@ if __name__ == "__main__":
     run_CPaceOQUAKE(params, rng, None)
 
     # With different passwords, both parties obtain unrelated keys.
-    client_state, init_msg = cpaceoquake_init(params, b"password", b"", b"", rng)
-    server_state, resp_msg = cpaceoquake_respond(params, b"other password", b"", b"", init_msg, rng)
-    client_key, finish_msg, _ = cpaceoquake_initiator_finish(params, b"password", b"", b"", client_state, resp_msg, rng)
+    client_state, init_msg = cpaceoquake_init(params, b"password", EncodePublicContext(), b"", rng)
+    server_state, resp_msg = cpaceoquake_respond(params, b"other password", EncodePublicContext(), b"", init_msg, rng)
+    client_key, finish_msg, _ = cpaceoquake_initiator_finish(params, b"password", EncodePublicContext(), b"", client_state, resp_msg, rng)
     server_key, _ = cpaceoquake_responder_finish(params, server_state, finish_msg, rng)
     assert client_key != server_key
 
     # Messages of the wrong length are rejected, and so is the neutral element as Ya or Yb.
     neutral = params.cpace_params.G.I
-    assert_raises(ValueError, cpaceoquake_respond, params, b"password", b"", b"", init_msg[:-1], rng)
-    assert_raises(CPaceError, cpaceoquake_respond, params, b"password", b"", b"", neutral, rng)
-    assert_raises(ValueError, cpaceoquake_initiator_finish, params, b"password", b"", b"", client_state, resp_msg[:-1], rng)
-    assert_raises(CPaceError, cpaceoquake_initiator_finish, params, b"password", b"", b"", client_state,
+    assert_raises(ValueError, cpaceoquake_respond, params, b"password", EncodePublicContext(), b"", init_msg[:-1], rng)
+    assert_raises(CPaceError, cpaceoquake_respond, params, b"password", EncodePublicContext(), b"", neutral, rng)
+    assert_raises(ValueError, cpaceoquake_initiator_finish, params, b"password", EncodePublicContext(), b"", client_state, resp_msg[:-1], rng)
+    assert_raises(CPaceError, cpaceoquake_initiator_finish, params, b"password", EncodePublicContext(), b"", client_state,
                   neutral + resp_msg[len(neutral):], rng)
     assert_raises(ValueError, cpaceoquake_responder_finish, params, server_state, finish_msg + b"\x00", rng)

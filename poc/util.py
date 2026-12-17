@@ -27,7 +27,8 @@ to_bytes = lambda x: x if isinstance(x, bytes) else bytes(x, "utf-8")
 
 def lv_encode(x):
     x = x or b""  # None is encoded as the empty string
-    assert len(x) < (1 << 16)
+    if len(x) > 65535:
+        raise ValueError("lv_encode: input longer than 65535 bytes")
     return len(x).to_bytes(2, "big") + x
 
 def lv_decode(x):
@@ -36,7 +37,10 @@ def lv_decode(x):
     return x[2:]
 
 def EncodePublicContext(sid=None, U=None, S=None, extra=None):
-    return lv_encode(sid) + lv_encode(U) + lv_encode(S) + lv_encode(extra)
+    public_context = lv_encode(sid) + lv_encode(U) + lv_encode(S) + lv_encode(extra)
+    if len(public_context) > 65535:
+        raise ValueError("EncodePublicContext: output longer than 65535 bytes")
+    return public_context
 
 # When TRACE is a list, trace() appends (label, value) to it. The test vector
 # generator uses this to list intermediate values of the protocols.
