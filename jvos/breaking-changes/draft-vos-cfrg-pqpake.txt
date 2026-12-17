@@ -3038,9 +3038,9 @@ A.3.  Parameters for OQUAKE+
 
    In addition to the terms of the symmetric PAKE (Appendix A.2),
    Theorem 3 of [VJWYMS25] bounds the PAKE-to-aPAKE transformation with
-   the following terms.  Here q_pb denotes the number of KSF
-   evaluations.  Together, these terms require Nv >= 32, Nkc >= 32, and
-   Nx >= 32 for the KDF.
+   the following terms.  Here q_pb denotes the number of KSF evaluations
+   and q_KDF the number of KDF queries.  Together, these terms require
+   Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 
    *  KEM security: the IND-CCA advantage of the KEM has a factor q_ses,
       which counts positions for a challenge instance, so we tighten
