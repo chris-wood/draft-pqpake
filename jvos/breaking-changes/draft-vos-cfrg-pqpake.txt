@@ -2944,12 +2944,25 @@ Appendix A.  Deriving parameters
 
 A.1.  Conventions
 
-   In the subsections below, q_ses denotes the number of sessions and
-   q_X the number of queries to random oracle X.  The sum of all these
-   q_* values is at most t.  A term meets the target if it is at most
-   t/2^128 for every t up to 2^128.  In particular, a term t^k / 2^n
-   meets the target if n >= 128 * k.  Note that we ignore small constant
-   factors.
+   In the subsections below, the following values count the attacker's
+   queries:
+
+   *  q_ses: the number of sessions.
+
+   *  q_H1 and q_H2: the numbers of queries to the two random oracles of
+      OQUAKE's Feistel network, which derive T_pad and s_pad.
+
+   *  q_H: the number of queries to the random oracle in the bounds for
+      CPaceOQUAKE (Appendix A.5).
+
+   *  q_pb: the number of KSF evaluations.
+
+   *  q_KDF: the number of KDF queries.
+
+   The sum of all these q_* values is at most t.  A term meets the
+   target if it is at most t/2^128 for every t up to 2^128.  In
+   particular, a term t^k / 2^n meets the target if n >= 128 * k.  Note
+   that we ignore small constant factors.
 
 A.2.  Parameters for OQUAKE
 
@@ -3038,9 +3051,8 @@ A.3.  Parameters for OQUAKE+
 
    In addition to the terms of the symmetric PAKE (Appendix A.2),
    Theorem 3 of [VJWYMS25] bounds the PAKE-to-aPAKE transformation with
-   the following terms.  Here q_pb denotes the number of KSF evaluations
-   and q_KDF the number of KDF queries.  Together, these terms require
-   Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
+   the following terms.  Together, these terms require Nv >= 32, Nkc >=
+   32, and Nx >= 32 for the KDF.
 
    *  KEM security: the IND-CCA advantage of the KEM has a factor q_ses,
       which counts positions for a challenge instance, so we tighten
