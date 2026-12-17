@@ -24,9 +24,9 @@ def cpaceoquakeplus_initiator_continue(params, state: Any, msg2: bytes, rng) -> 
     return (SK, th, seed), msg
 
 
-def cpaceoquakeplus_responder_continue(params, state: Any, msg3: bytes, pk: bytes, kem_blind: bytes, rng) -> Tuple[Any, bytes]:
+def cpaceoquakeplus_responder_continue(params, state: Any, msg3: bytes, pk: bytes, reg_secret: bytes, rng) -> Tuple[Any, bytes]:
     SK, th = cpaceoquake_responder_finish(params.cpaceoquake_params, state, msg3, rng)
-    return pwconf_challenge(params.pwconf_params, SK, th, pk, kem_blind, rng)
+    return pwconf_challenge(params.pwconf_params, SK, th, pk, reg_secret, rng)
 
 
 def cpaceoquakeplus_initiator_finish(params, state: Any, msg4: bytes) -> Tuple[bytes, bytes, bytes]:
@@ -48,14 +48,14 @@ def run_CPaceOQUAKEPlus(params, rng: UnsafeDRBG):
 
     # Registration
     salt = rng.random_bytes(32)
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, rng)
-    reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, PRS, salt, U, S, rng)
+    reg_msg = encode_registration(salt, v, pk, reg_secret, U, S)
 
     # Online phase
     client_state, msg1 = cpaceoquakeplus_init(params, PRS, salt, U, S, public_context, secret_context, rng)
     server_state, msg2 = cpaceoquakeplus_respond(params, v, public_context, secret_context, msg1, rng)
     client_state, msg3 = cpaceoquakeplus_initiator_continue(params, client_state, msg2, rng)
-    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, kem_blind, rng)
+    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, reg_secret, rng)
     client_key, msg5, client_th = cpaceoquakeplus_initiator_finish(params, client_state, msg4)
     server_key, server_th = cpaceoquakeplus_responder_finish(server_state, msg5)
     assert (client_key, client_th) == (server_key, server_th)
@@ -83,26 +83,26 @@ if __name__ == "__main__":
     run_CPaceOQUAKEPlus(params, rng)
 
     salt = rng.random_bytes(32)
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
 
     # A client with the wrong password fails password confirmation.
     client_state, msg1 = cpaceoquakeplus_init(params, b"other password", salt, b"U", b"S", b"", b"", rng)
     server_state, msg2 = cpaceoquakeplus_respond(params, v, b"", b"", msg1, rng)
     client_state, msg3 = cpaceoquakeplus_initiator_continue(params, client_state, msg2, rng)
-    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, kem_blind, rng)
+    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, reg_secret, rng)
     assert_raises(AuthenticationError, cpaceoquakeplus_initiator_finish, params, client_state, msg4)
 
     # The server rejects an incorrect confirmation value.
     client_state, msg1 = cpaceoquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
     server_state, msg2 = cpaceoquakeplus_respond(params, v, b"", b"", msg1, rng)
     client_state, msg3 = cpaceoquakeplus_initiator_continue(params, client_state, msg2, rng)
-    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, kem_blind, rng)
+    server_state, msg4 = cpaceoquakeplus_responder_continue(params, server_state, msg3, pk, reg_secret, rng)
     _, msg5, _ = cpaceoquakeplus_initiator_finish(params, client_state, msg4)
     assert_raises(AuthenticationError, cpaceoquakeplus_responder_finish, server_state, bytes(len(msg5)))
 
     # A challenge of the wrong length is rejected, and so are malformed registration messages.
     assert_raises(ValueError, cpaceoquakeplus_initiator_finish, params, client_state, msg4[:-1])
-    reg_msg = encode_registration(salt, v, pk, kem_blind, b"U", b"S")
-    assert decode_registration(params.pwconf_params, reg_msg) == (salt, v, pk, kem_blind, b"U", b"S")
+    reg_msg = encode_registration(salt, v, pk, reg_secret, b"U", b"S")
+    assert decode_registration(params.pwconf_params, reg_msg) == (salt, v, pk, reg_secret, b"U", b"S")
     assert_raises(ValueError, decode_registration, params.pwconf_params, reg_msg[:-1])
     assert_raises(ValueError, decode_registration, params.pwconf_params, reg_msg + b"\x00")

@@ -14,7 +14,7 @@
         "secret_context": ""
       },
       "randomness": {
-        "kem_blind": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
+        "reg_secret": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
         "cpace_ya": "c241fe16e46eac30c95023d16c521b4c3ec4c1cc37644158d24774da2c7fbee6",
         "cpace_yb": "54f1ed086a0e47a516a386063d5b00dc885f54a363d200fa4c476e571d70c3a6",
         "keygen_seed": "2ed9ebe24644fc70c7ee4e6b433c7ba00598d72aa27dbe9cd3471eae3d386e81ef008112e130e1c20b9eb06d7fcae99806c9e7b043a95a0f1b13ec7e5491b4cb",
@@ -69,7 +69,7 @@
         "secret_context": ""
       },
       "randomness": {
-        "kem_blind": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
+        "reg_secret": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
         "cpace_ya": "c241fe16e46eac30c95023d16c521b4c3ec4c1cc37644158d24774da2c7fbee6",
         "cpace_yb": "54f1ed086a0e47a516a386063d5b00dc885f54a363d200fa4c476e571d70c3a6",
         "keygen_seed": "2ed9ebe24644fc70c7ee4e6b433c7ba00598d72aa27dbe9cd3471eae3d386e81ef008112e130e1c20b9eb06d7fcae99806c9e7b043a95a0f1b13ec7e5491b4cb",
@@ -107,7 +107,7 @@
         "client_PRS": "77726f6e672070617373776f7264"
       },
       "randomness": {
-        "kem_blind": "f327b5ccef0d7c249e8598e02036b8b34dd036da1f0eb79dfdce07bf61d3a5d5",
+        "reg_secret": "f327b5ccef0d7c249e8598e02036b8b34dd036da1f0eb79dfdce07bf61d3a5d5",
         "cpace_ya": "e0b6d06d432560280a6f15fd21b372f5e572c76091586164f66f0b139b13d8b3",
         "cpace_yb": "87e8d3a3f20cf59584954a5b88b0290fae13950e63e85ece1a43005127541af8",
         "keygen_seed": "d30f9497783cdf7f835a0eb87ff72623f51b00292b9766cb0c089c68d354f99b2b815271ae29e666ce4912477114cfffdcd6d4804fc8718d3031a98090e7d05b",
@@ -145,7 +145,7 @@
         "secret_context": ""
       },
       "randomness": {
-        "kem_blind": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
+        "reg_secret": "d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e",
         "cpace_yb": "c241fe16e46eac30c95023d16c521b4c3ec4c1cc37644158d24774da2c7fbee6"
       },
       "messages": {

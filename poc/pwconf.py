@@ -15,21 +15,21 @@ def GenVerifierMaterial(params, PRS: bytes, salt: bytes, U: bytes, S: bytes) -> 
     return v, seed
 
 
-def DeriveKEMSeed(params, seed: bytes, kem_blind: bytes) -> bytes:
-    prk = params.KDF.Extract(seed, params.DST + b"KEMSeed" + kem_blind)
+def DeriveKEMSeed(params, seed: bytes, reg_secret: bytes) -> bytes:
+    prk = params.KDF.Extract(seed, params.DST + b"KEMSeed" + reg_secret)
     return params.KDF.Expand(prk, params.DST + b"kem_seed", params.KEM.Nseed)
 
 
 def GenVerifier(params, PRS: bytes, salt: bytes, U: bytes, S: bytes, rng) -> Tuple[bytes, bytes, bytes]:
     v, seed = GenVerifierMaterial(params, PRS, salt, U, S)
-    kem_blind = rng.random_bytes(32, "kem_blind")
-    (sk, pk) = params.KEM.DeriveKeyPair(DeriveKEMSeed(params, seed, kem_blind))
+    reg_secret = rng.random_bytes(32, "reg_secret")
+    (sk, pk) = params.KEM.DeriveKeyPair(DeriveKEMSeed(params, seed, reg_secret))
     trace("pk", pk)
-    return v, pk, kem_blind
+    return v, pk, reg_secret
 
 
-def encode_registration(salt: bytes, v: bytes, pk: bytes, kem_blind: bytes, U: bytes, S: bytes) -> bytes:
-    return salt + v + pk + kem_blind + lv_encode(U) + lv_encode(S)
+def encode_registration(salt: bytes, v: bytes, pk: bytes, reg_secret: bytes, U: bytes, S: bytes) -> bytes:
+    return salt + v + pk + reg_secret + lv_encode(U) + lv_encode(S)
 
 
 def decode_registration(params, reg_msg: bytes) -> Tuple[bytes, bytes, bytes, bytes, bytes, bytes]:
@@ -39,7 +39,7 @@ def decode_registration(params, reg_msg: bytes) -> Tuple[bytes, bytes, bytes, by
     salt = reg_msg[0:32]
     v = reg_msg[32:32 + Nv]
     pk = reg_msg[32 + Nv:32 + Nv + Npk]
-    kem_blind = reg_msg[32 + Nv + Npk:64 + Nv + Npk]
+    reg_secret = reg_msg[32 + Nv + Npk:64 + Nv + Npk]
     identifiers = []
     rest = reg_msg[64 + Nv + Npk:]
     for _ in range(2):
@@ -51,14 +51,14 @@ def decode_registration(params, reg_msg: bytes) -> Tuple[bytes, bytes, bytes, by
     if rest:
         raise ValueError("registration message has an invalid length")
     U, S = identifiers
-    return salt, v, pk, kem_blind, U, S
+    return salt, v, pk, reg_secret, U, S
 
 
-def pwconf_challenge(params, SK: bytes, th: bytes, pk: bytes, kem_blind: bytes, rng) -> Tuple[Any, bytes]:
+def pwconf_challenge(params, SK: bytes, th: bytes, pk: bytes, reg_secret: bytes, rng) -> Tuple[Any, bytes]:
     (k, c) = params.KEM.Encaps(pk, rng)
     trace("pc_k", k)
     r = params.KDF.Expand(SK, params.DST + b"OTP", params.KEM.Nct + 32)
-    enc_c = xor(c + kem_blind, r)
+    enc_c = xor(c + reg_secret, r)
 
     prk_pc = params.KDF.Extract(SK, params.DST + b"PC" + th + enc_c + k)
     client_confirm = params.KDF.Expand(prk_pc, params.DST + b"client_confirm", params.Nkc)
@@ -78,11 +78,11 @@ def pwconf_respond(params, SK: bytes, th: bytes, seed: bytes, challenge: bytes) 
     (enc_c, client_confirm_target) = challenge[0:Nct + 32], challenge[Nct + 32:]
 
     r = params.KDF.Expand(SK, params.DST + b"OTP", Nct + 32)
-    c_and_blind = xor(enc_c, r)
-    c = c_and_blind[0:Nct]
-    kem_blind = c_and_blind[Nct:Nct + 32]
+    c_and_secret = xor(enc_c, r)
+    c = c_and_secret[0:Nct]
+    reg_secret = c_and_secret[Nct:Nct + 32]
 
-    (sk, pk) = params.KEM.DeriveKeyPair(DeriveKEMSeed(params, seed, kem_blind))
+    (sk, pk) = params.KEM.DeriveKeyPair(DeriveKEMSeed(params, seed, reg_secret))
 
     # The KEMs of the configurations use implicit rejection, so decapsulating a
     # ciphertext of the correct length does not fail.

@@ -14,7 +14,7 @@
         "secret_context": ""
       },
       "randomness": {
-        "kem_blind": "8b48a9bdea8c06e6ec7a3a1a556c0986261c17c5b504593119fc572a395589b3",
+        "reg_secret": "8b48a9bdea8c06e6ec7a3a1a556c0986261c17c5b504593119fc572a395589b3",
         "keygen_seed": "8f303d58861d5681fe2c425cee78427c20256c2d237598c0ceb138e69a8d0bb082672481ca851c51a1d0ab120cf41a7b2124c535f7da8b56060945ca628b760a",
         "kemeleon_m": [
           "3894838351867222182646994939770830104979",

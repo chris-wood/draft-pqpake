@@ -13,7 +13,7 @@ public_context:
 secret_context:
 
 # Randomness
-kem_blind:
+reg_secret:
 d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e
 cpace_ya:
 c241fe16e46eac30c95023d16c521b4c3ec4c1cc37644158d24774da2c7fbee6

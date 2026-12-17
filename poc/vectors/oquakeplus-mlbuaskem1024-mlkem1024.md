@@ -13,7 +13,7 @@ public_context:
 secret_context:
 
 # Randomness
-kem_blind:
+reg_secret:
 8b48a9bdea8c06e6ec7a3a1a556c0986261c17c5b504593119fc572a395589b3
 keygen_seed:
 8f303d58861d5681fe2c425cee78427c20256c2d237598c0ceb138e69a8d0bb0

@@ -127,11 +127,11 @@ def oquakeplus_vector(identifier, replay=None):
     salt = run.inputs.random_bytes(32)
     public_context = EncodePublicContext(sid, U, S, EXTRA)
 
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
-    reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
+    reg_msg = encode_registration(salt, v, pk, reg_secret, U, S)
 
     client_state, init_msg = oquakeplus_init(params, PRS, salt, U, S, public_context, SECRET_CONTEXT, run.rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, public_context, SECRET_CONTEXT, init_msg, pk, kem_blind, run.rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, public_context, SECRET_CONTEXT, init_msg, pk, reg_secret, run.rng)
     key, response, th = oquakeplus_finish(params, client_state, resp_msg, run.rng)
     assert oquakeplus_verify(server_state, response) == (key, th)
 
@@ -159,13 +159,13 @@ def cpaceoquakeplus_run(identifier, name, client_PRS=PRS, replay=None):
     if client_PRS != PRS:
         inputs["client_PRS"] = client_PRS
 
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
-    messages = {"reg_msg": encode_registration(salt, v, pk, kem_blind, U, S)}
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
+    messages = {"reg_msg": encode_registration(salt, v, pk, reg_secret, U, S)}
 
     client_state, messages["msg1"] = cpaceoquakeplus_init(params, client_PRS, salt, U, S, public_context, SECRET_CONTEXT, run.rng)
     server_state, messages["msg2"] = cpaceoquakeplus_respond(params, v, public_context, SECRET_CONTEXT, messages["msg1"], run.rng)
     client_state, messages["msg3"] = cpaceoquakeplus_initiator_continue(params, client_state, messages["msg2"], run.rng)
-    server_state, messages["msg4"] = cpaceoquakeplus_responder_continue(params, server_state, messages["msg3"], pk, kem_blind, run.rng)
+    server_state, messages["msg4"] = cpaceoquakeplus_responder_continue(params, server_state, messages["msg3"], pk, reg_secret, run.rng)
     try:
         key, messages["msg5"], th = cpaceoquakeplus_initiator_finish(params, client_state, messages["msg4"])
     except AuthenticationError:
@@ -223,8 +223,8 @@ def cpaceoquakeplus_vectors(identifier):
     sid = run.inputs.random_bytes(16)
     salt = run.inputs.random_bytes(32)
     public_context = EncodePublicContext(sid, U, S, EXTRA)
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
-    reg_msg = encode_registration(salt, v, pk, kem_blind, U, S)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, PRS, salt, U, S, run.rng)
+    reg_msg = encode_registration(salt, v, pk, reg_secret, U, S)
     assert reg_msg == vectors[0]["messages"]["reg_msg"]
     msg1 = bytes(params.cpaceoquake_params.cpace_params.G.I)
     try:

@@ -14,7 +14,7 @@ secret_context:
 client_PRS: 77726f6e672070617373776f7264
 
 # Randomness
-kem_blind:
+reg_secret:
 f327b5ccef0d7c249e8598e02036b8b34dd036da1f0eb79dfdce07bf61d3a5d5
 cpace_ya:
 e0b6d06d432560280a6f15fd21b372f5e572c76091586164f66f0b139b13d8b3

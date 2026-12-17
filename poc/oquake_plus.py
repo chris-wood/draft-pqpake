@@ -13,9 +13,9 @@ def oquakeplus_init(params, PRS: bytes, salt: bytes, U: bytes, S: bytes, public_
     return (ctx, seed), msg
 
 
-def oquakeplus_respond(params, v: bytes, public_context: bytes, secret_context: bytes, init_msg: bytes, pk: bytes, kem_blind: bytes, rng) -> Tuple[Any, bytes]:
+def oquakeplus_respond(params, v: bytes, public_context: bytes, secret_context: bytes, init_msg: bytes, pk: bytes, reg_secret: bytes, rng) -> Tuple[Any, bytes]:
     oquake_resp, SK, th = oquake_respond(params.oquake_params, v, public_context, secret_context, init_msg, rng)
-    state, challenge = pwconf_challenge(params.pwconf_params, SK, th, pk, kem_blind, rng)
+    state, challenge = pwconf_challenge(params.pwconf_params, SK, th, pk, reg_secret, rng)
     resp_msg = oquake_resp + challenge
     return state, resp_msg
 
@@ -44,11 +44,11 @@ def run_OQUAKEPlus(params, rng: UnsafeDRBG):
 
     # Registration
     salt = rng.random_bytes(32)
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, PRS, salt, U, S, rng)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, PRS, salt, U, S, rng)
 
     # Online phase
     client_state, init_msg = oquakeplus_init(params, PRS, salt, U, S, public_context, secret_context, rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, public_context, secret_context, init_msg, pk, kem_blind, rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, public_context, secret_context, init_msg, pk, reg_secret, rng)
     client_key, response, client_th = oquakeplus_finish(params, client_state, resp_msg, rng)
     server_key, server_th = oquakeplus_verify(server_state, response)
     assert (client_key, client_th) == (server_key, server_th)
@@ -74,20 +74,20 @@ if __name__ == "__main__":
     run_OQUAKEPlus(params, rng)
 
     salt = rng.random_bytes(32)
-    v, pk, kem_blind = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
+    v, pk, reg_secret = GenVerifier(params.pwconf_params, b"password", salt, b"U", b"S", rng)
 
     # A client with the wrong password fails password confirmation.
     client_state, init_msg = oquakeplus_init(params, b"other password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, reg_secret, rng)
     assert_raises(AuthenticationError, oquakeplus_finish, params, client_state, resp_msg, rng)
 
     # The server rejects an incorrect confirmation value.
     client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, reg_secret, rng)
     _, response, _ = oquakeplus_finish(params, client_state, resp_msg, rng)
     assert_raises(AuthenticationError, oquakeplus_verify, server_state, bytes(len(response)))
 
     # A challenge of the wrong length is rejected.
     client_state, init_msg = oquakeplus_init(params, b"password", salt, b"U", b"S", b"", b"", rng)
-    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, kem_blind, rng)
+    server_state, resp_msg = oquakeplus_respond(params, v, b"", b"", init_msg, pk, reg_secret, rng)
     assert_raises(ValueError, oquakeplus_finish, params, client_state, resp_msg[:-1], rng)
