@@ -662,6 +662,7 @@ This specification uses a KDF with the following API and parameters:
 - Nx: The output size of the `Extract()` function in bytes.
 
 Where an input to a KDF or KSF concatenates several fields, each variable-length field is encoded with `lv_encode`, so that distinct field values always yield distinct inputs.
+Variable-length values are never used as the salt of `Extract`, since HMAC, which HKDF uses, maps some distinct keys to the same key, e.g., keys that differ only in trailing zero bytes.
 
 The security analysis of the protocols in this document models the KDF as a random
 oracle. The KDF MUST therefore be one that is reasonably modeled as a random oracle,
@@ -805,8 +806,9 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   (sk, pk) = BUA-sKEM.KeyGen()
@@ -857,8 +859,9 @@ Parameters:
 def Respond(PRS, public_context, secret_context, init_msg):
   (s, T, rho) = init_msg
 
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
