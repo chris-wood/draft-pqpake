@@ -115,14 +115,16 @@ class G_X25519:
 
 
 def cpace_init(params, PRS: bytes, public_context: bytes, secret_context: bytes, rng) -> Tuple[Any, bytes]:
-    g = params.G.calculate_generator(params.H, PRS, secret_context, public_context)
+    CI = params.DST + (secret_context or b"")
+    g = params.G.calculate_generator(params.H, PRS, CI, public_context)
     ya = params.G.sample_scalar(rng, "cpace_ya")
     Ya = params.G.scalar_mult(ya, g)
     return (ya, Ya), Ya
 
 
 def cpace_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, Ya: bytes, rng) -> Tuple[bytes, bytes, bytes]:
-    g = params.G.calculate_generator(params.H, PRS, secret_context, public_context)
+    CI = params.DST + (secret_context or b"")
+    g = params.G.calculate_generator(params.H, PRS, CI, public_context)
     yb = params.G.sample_scalar(rng, "cpace_yb")
     Yb = params.G.scalar_mult(yb, g)
 
@@ -184,3 +186,14 @@ if __name__ == "__main__":
     assert_raises(CPaceError, cpace_respond, params, b"PRS", b"", b"", params.G.I, rng)
     state, Ya = cpace_init(params, b"PRS", b"", b"", rng)
     assert_raises(CPaceError, cpace_finish, params, state, b"", params.G.I)
+
+    # With the same PRS, contexts, and randomness, configurations with different DSTs obtain different keys.
+    from params import CONFIGURATIONS
+    other = CONFIGURATIONS["cpaceoquake-x25519-mlbuaskem768"].cpace_params
+    assert other.G.DSI == params.G.DSI and other.DST != params.DST
+    keys = []
+    for p in (params, other):
+        same_rng = UnsafeDRBG(b"same randomness")
+        _, Ya = cpace_init(p, b"PRS", b"", b"", same_rng)
+        keys.append(cpace_respond(p, b"PRS", b"", b"", Ya, same_rng)[0])
+    assert keys[0] != keys[1]

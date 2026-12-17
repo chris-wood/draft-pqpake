@@ -2456,10 +2456,11 @@ match. Otherwise, they obtain random keys. In exceptional cases, the protocol ab
 
 CPace derives its generator from PRS, a channel identifier (CI), and a session identifier (sid);
 CI may carry confidential information and is never sent on the wire, whereas sid is public and is
-additionally bound into the session key. Accordingly, CPace uses the secret_context as its CI and the
+additionally bound into the session key. Accordingly, CPace uses DST || secret_context as its CI and the
 public_context as its sid. CPace's sid is therefore the entire public_context,
 `EncodePublicContext(sid, U, S, extra)` ({{public-context-encoding}}), rather than the session identifier
-sid itself.
+sid itself. The DST separates these CPace sessions from those of other configurations, and from uses of
+CPace outside this document, with the same PRS and public_context.
 
 The functions below are parameterized by a group environment G and a hash function H, both as
 specified in {{CPACE}}. From G, they use `G.calculate_generator`, `G.sample_scalar`,
@@ -2489,9 +2490,11 @@ Output:
 Parameters:
 - G, a group environment as specified in CPace
 - H, a hash function as specified in CPace
+- DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   ya = G.sample_scalar()
   Ya = G.scalar_mult(ya, g)
   return State(ya, Ya), Ya
@@ -2530,7 +2533,8 @@ Exceptions:
 - CPaceError, raised when an invalid value was encountered in CPace
 
 def Respond(PRS, public_context, secret_context, Ya):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   yb = G.sample_scalar()
   Yb = G.scalar_mult(yb, g)
 
