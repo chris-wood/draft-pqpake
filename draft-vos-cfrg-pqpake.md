@@ -2397,7 +2397,14 @@ It is currently hard to obtain concrete protocol security estimates against quan
 
 ## Conventions {#params-conventions}
 
-In the subsections below, `q_ses` denotes the number of sessions and `q_X` the number of queries to random oracle X.
+In the subsections below, the following values count the attacker's queries:
+
+- `q_ses`: the number of sessions.
+- `q_H1` and `q_H2`: the numbers of queries to the two random oracles of OQUAKE's Feistel network, which derive T_pad and s_pad.
+- `q_H`: the number of queries to the random oracle in the bounds for CPaceOQUAKE ({{params-cpaceoquake}}).
+- `q_pb`: the number of KSF evaluations.
+- `q_KDF`: the number of KDF queries.
+
 The sum of all these `q_*` values is at most t.
 A term meets the target if it is at most t/2^128 for every t up to 2^128.
 In particular, a term t^k / 2^n meets the target if n >= 128 * k.
@@ -2431,7 +2438,6 @@ The analysis of NoIC {{ABJ25}}, applied to the split public key of OQUAKE as in 
 
 In addition to the terms of the symmetric PAKE ({{params-oquake}}), Theorem 3 of
 {{VJWYMS25}} bounds the PAKE-to-aPAKE transformation with the following terms.
-Here `q_pb` denotes the number of KSF evaluations and `q_KDF` the number of KDF queries.
 Together, these terms require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 
 - KEM security: the IND-CCA advantage of the KEM has a factor `q_ses`, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b >= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.
