@@ -29,17 +29,17 @@ for each protocol.
 <!-- Generator version information:
   xml2rfc 3.35.0
     Python 3.14.10
-    ConfigArgParse 1.9.0
+    ConfigArgParse 1.10.2
     google-i18n-address 3.1.1
     intervaltree 3.2.1
     Jinja2 3.1.6
-    lxml 6.1.1
+    lxml 6.2.1
     natsort 8.4.0
-    platformdirs 4.14.3
+    platformdirs 4.14.9
     pycountry 24.6.1
-    PyYAML 6.0.3
-    requests 2.33.1
-    wcwidth 0.9.4
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
 -->
 <link href="draft-vos-cfrg-pqpake.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
@@ -1055,11 +1055,11 @@ svg {
 <thead><tr>
 <td class="left">Internet-Draft</td>
 <td class="center">Hybrid PQ-PAKE</td>
-<td class="right">November 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Vos, et al.</td>
-<td class="center">Expires 21 May 2027</td>
+<td class="center">Expires 21 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1072,12 +1072,12 @@ svg {
 <dd class="internet-draft">draft-vos-cfrg-pqpake-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-11-17" class="published">17 November 2026</time>
+<time datetime="2026-12-18" class="published">18 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-05-21">21 May 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-21">21 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1147,7 +1147,7 @@ for each protocol.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 21 May 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 21 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1878,23 +1878,58 @@ other words, one <span class="bcp14">MUST NOT</span> use a KEM that has no unifo
 and/or no anonymous ciphertexts in place of a UPK-ANO-KEM.<a href="#section-4.2-4" class="pilcrow">¶</a></p>
 <p id="section-4.2-5">In this specification, we also require a third property: the KEM must be splittable. A splittable KEM (sKEM) implements the <code>Split(pk) -&gt; (ut, ⍴)</code> function and its inverse, which takes a public key and splits it into a part <code>⍴</code> that is independent of the KEM's secret key and can therefore be made public, and a part <code>ut</code> that does depend on the secret key. This property allows parties to perform variable-time operations on <code>⍴</code> without revealing information about the secret key. We use N⍴ to denote the byte-length of ⍴ and Nt to denote the byte-length of ut. We use <code>Combine(ut, ⍴) -&gt; pk</code> to refer to the inverse operation of <code>Split</code>.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
 <p id="section-4.2-6">In the remainder of this specification, we abbreviate 'splittable binary UPK-ANO-KEM' as BUA-sKEM.
+A BUA-sKEM is constructed from a base KEM together with a public-key encoding: a configuration-specific
+pair of functions <code>Encode</code> and <code>Decode</code> that map the base KEM's encapsulation keys to and from uniform
+public keys (<a href="#ML-BUA-sKEM" class="auto internal xref">Section 4.2.1</a>). Making the encoding a configuration choice -- like the choice of KDF or
+KSF -- rather than a fixed part of the construction lets the same BUA-sKEM construction be instantiated
+with different base KEMs, each supplying the encoding appropriate to its public keys.
 This specification uses variants of ML-KEM-768 and ML-KEM-1024 <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, which we denote by
-ML-BUA-sKEM-768 and ML-BUA-sKEM-1024. They are specified in <a href="#ML-BUA-sKEM" class="auto internal xref">Section 4.2.1</a>, using the Kemeleon
-encoding of ML-KEM encapsulation keys <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span>. Note that, while
-Kemeleon provides uniform encoding for KEM ciphertexts and public keys, we only
-require uniform encoding for public keys. Future specifications can replace ML-BUA-sKEM
-with another splittable binary UPK-ANO-KEM that is more efficient if one becomes available.<a href="#section-4.2-6" class="pilcrow">¶</a></p>
+ML-BUA-sKEM-768 and ML-BUA-sKEM-1024. Because ML-KEM's encapsulation keys are not uniform, these
+instances use the Kemeleon encoding of ML-KEM encapsulation keys <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span>
+as their public-key encoding (<a href="#ML-BUA-sKEM" class="auto internal xref">Section 4.2.1</a>). Note that, while Kemeleon provides uniform encoding for
+KEM ciphertexts and public keys, we only require uniform encoding for public keys. A base KEM whose
+public keys are already uniform byte strings, such as FrodoKEM <span>[<a href="#FRODOKEM" class="cite xref">FRODOKEM</a>]</span> or Kopis <span>[<a href="#Kopis26" class="cite xref">Kopis26</a>]</span>, can
+instead instantiate the public-key encoding with the identity function, with no security regression
+(<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>). Future specifications can replace ML-BUA-sKEM with another splittable binary
+UPK-ANO-KEM that is more efficient if one becomes available.<a href="#section-4.2-6" class="pilcrow">¶</a></p>
 <div id="ML-BUA-sKEM">
 <section id="section-4.2.1">
           <h4 id="name-ml-bua-skem">
 <a href="#section-4.2.1" class="section-number selfRef">4.2.1. </a><a href="#name-ml-bua-skem" class="section-name selfRef">ML-BUA-sKEM</a>
           </h4>
-<p id="section-4.2.1-1">The design of ML-BUA-sKEM is such that it does not change the internals of ML-KEM.
-To ensure that the public key generated by ML-BUA-sKEM.KeyGen is binary and
-uniform, it uses Kemeleon <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span> to (re-)encode ML-KEM's
-public keys via <code>Kemeleon.EncodeEk</code> and <code>Kemeleon.DecodeEk</code>.<a href="#section-4.2.1-1" class="pilcrow">¶</a></p>
-<p id="section-4.2.1-2">In the PAKEs described in this specification, it is crucial that this happens in
-constant time. For this reason, ML-BUA-sKEM uses <code>Kemeleon.EncodeEk</code>, which performs
+<p id="section-4.2.1-1">A BUA-sKEM is built from a base KEM and a public-key encoding, a pair of functions
+<code>Encode</code> and <code>Decode</code> that re-encode the base KEM's public keys as uniform public keys
+and back without changing the internals of the base KEM. <code>Encode(ek)</code> maps a base-KEM
+encapsulation key <code>ek</code> to a uniform public key <code>upk</code>, and <code>Decode(upk)</code> is its inverse.
+The encoding is specified by the configuration, just like the KDF and KSF, and it <span class="bcp14">MUST</span>
+satisfy the following:<a href="#section-4.2.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4.2.1-2.1">
+              <p id="section-4.2.1-2.1.1"><code>Decode(Encode(ek)) == ek</code> for every base-KEM encapsulation key <code>ek</code>;<a href="#section-4.2.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-4.2.1-2.2">
+              <p id="section-4.2.1-2.2.1">every byte string of the public-key length is a valid input to <code>Decode</code>, so that the
+BUA-sKEM is binary (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>);<a href="#section-4.2.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-4.2.1-2.3">
+              <p id="section-4.2.1-2.3.1">the statistical distance between an encoded public key and a uniform byte string is at
+most 2^-128, as required in <a href="#params-oquake" class="auto internal xref">Appendix A.2</a>; and<a href="#section-4.2.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-4.2.1-2.4">
+              <p id="section-4.2.1-2.4.1"><code>Encode</code> runs in constant time, performs no rejection sampling, and cannot fail, because
+in the PAKEs described in this specification the encoding is applied to secret-dependent
+keys (<a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>). <code>Encode</code> is randomized, and its randomness <span class="bcp14">MUST</span> be kept secret.<a href="#section-4.2.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-4.2.1-3">A base KEM whose public keys are already uniform byte strings -- for example FrodoKEM
+<span>[<a href="#FRODOKEM" class="cite xref">FRODOKEM</a>]</span>, whose power-of-two modulus makes its packed public keys uniform, or Kopis
+<span>[<a href="#Kopis26" class="cite xref">Kopis26</a>]</span> -- satisfies these requirements with the identity function as both <code>Encode</code>
+and <code>Decode</code>. Such a KEM needs no separate encoding step and incurs no security regression:
+the encoded public keys are exactly the base KEM's public keys, so the statistical distance
+term in <a href="#params-oquake" class="auto internal xref">Appendix A.2</a> is zero.<a href="#section-4.2.1-3" class="pilcrow">¶</a></p>
+<p id="section-4.2.1-4">Because ML-KEM's encapsulation keys are not uniform, ML-BUA-sKEM instantiates the public-key
+encoding with Kemeleon <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span>: <code>Encode</code> is <code>Kemeleon.EncodeEk</code> and <code>Decode</code> is
+<code>Kemeleon.DecodeEk</code>. For this reason, ML-BUA-sKEM uses <code>Kemeleon.EncodeEk</code>, which performs
 no rejection sampling and cannot fail, rather than the rejection-sampling variant
 <code>Kemeleon.EncodeEkR</code>. <code>Kemeleon.EncodeEk</code> is randomized, and its randomness <span class="bcp14">MUST</span> be
 kept secret <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span>. ML-BUA-sKEM sets Kemeleon's statistical distance parameter
@@ -1902,8 +1937,8 @@ Kemeleon.t to 132, which bounds the statistical distance between an encoded publ
 and a uniform byte string as required in <a href="#params-oquake" class="auto internal xref">Appendix A.2</a>.
 Because <code>Kemeleon.EncodeEk</code> leaves the final 32 bytes (⍴) of the encoding untouched,
 the resulting uniform public key remains splittable in the same way as the
-underlying ML-KEM public key.<a href="#section-4.2.1-2" class="pilcrow">¶</a></p>
-<p id="section-4.2.1-3">This document uses the following parameter sets.<a href="#section-4.2.1-3" class="pilcrow">¶</a></p>
+underlying ML-KEM public key.<a href="#section-4.2.1-4" class="pilcrow">¶</a></p>
+<p id="section-4.2.1-5">This document uses the following parameter sets.<a href="#section-4.2.1-5" class="pilcrow">¶</a></p>
 <span id="name-ml-bua-skem-parameter-sets"></span><div id="tab-ml-bua-skem">
 <table class="center" id="table-1">
             <caption>
@@ -1943,9 +1978,9 @@ underlying ML-KEM public key.<a href="#section-4.2.1-2" class="pilcrow">¶</a></
             </tbody>
           </table>
 </div>
-<p id="section-4.2.1-5">ML-BUA-sKEM is defined as follows.
-ML-KEM.KeyGen is specified in <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, which generates encapsulation key ek and decapsulation key dk.<a href="#section-4.2.1-5" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-4.2.1-6">
+<p id="section-4.2.1-7">ML-BUA-sKEM is defined as follows.
+ML-KEM.KeyGen is specified in <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, which generates encapsulation key ek and decapsulation key dk.<a href="#section-4.2.1-7" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2.1-8">
 <pre>
 ML-BUA-sKEM.KeyGen
 
@@ -1955,20 +1990,20 @@ Output:
 
 Parameters:
 - ML-KEM, the ML-KEM parameter set
-- Kemeleon, A parameterized instance of Kemeleon with statistical distance parameter Kemeleon.t
+- Encode, the public-key encoding, instantiated with Kemeleon.EncodeEk using statistical distance parameter Kemeleon.t
 
 def KeyGen():
   (ek, dk) = ML-KEM.KeyGen()
-  upk = Kemeleon.EncodeEk(ek)
+  upk = Encode(ek)
   return dk, upk
-</pre><a href="#section-4.2.1-6" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.1-8" class="pilcrow">¶</a>
 </div>
-<p id="section-4.2.1-7">With Kemeleon.t = 132, Kemeleon encodes each polynomial of an ML-KEM encapsulation key in 391 bytes instead of 384, so the uniform public keys produced by ML-BUA-sKEM are longer than those produced by ML-KEM.
+<p id="section-4.2.1-9">With Kemeleon.t = 132, Kemeleon encodes each polynomial of an ML-KEM encapsulation key in 391 bytes instead of 384, so the uniform public keys produced by ML-BUA-sKEM are longer than those produced by ML-KEM.
 ML-BUA-sKEM encodes each integer output by Kemeleon's VectorEncode as a little-endian byte string of 391 bytes, and Kemeleon.DecodeEk decodes it in the same way.
 The final 32 bytes of the public key still represent the part that does not depend on the secret key.
-For this reason, N⍴ = 32 and Nt = ML-BUA-sKEM.Npk - 32.<a href="#section-4.2.1-7" class="pilcrow">¶</a></p>
-<p id="section-4.2.1-8">For ML-BUA-sKEM, the split operation is defined as follows.<a href="#section-4.2.1-8" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-4.2.1-9">
+For this reason, N⍴ = 32 and Nt = ML-BUA-sKEM.Npk - 32.<a href="#section-4.2.1-9" class="pilcrow">¶</a></p>
+<p id="section-4.2.1-10">For ML-BUA-sKEM, the split operation is defined as follows.<a href="#section-4.2.1-10" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2.1-11">
 <pre>
 ML-BUA-sKEM.Split
 
@@ -1983,10 +2018,10 @@ def Split(upk):
   ut = upk[0 : ML-BUA-sKEM.Nt]
   ⍴ = upk[ML-BUA-sKEM.Nt : ML-BUA-sKEM.Npk]
   return ut, ⍴
-</pre><a href="#section-4.2.1-9" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.1-11" class="pilcrow">¶</a>
 </div>
-<p id="section-4.2.1-10">For ML-BUA-sKEM, the inverse of the split operation is concatenation.<a href="#section-4.2.1-10" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-4.2.1-11">
+<p id="section-4.2.1-12">For ML-BUA-sKEM, the inverse of the split operation is concatenation.<a href="#section-4.2.1-12" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2.1-13">
 <pre>
 ML-BUA-sKEM.Combine
 
@@ -1999,10 +2034,10 @@ Output:
 
 def Combine(ut, ⍴):
   return ut || ⍴
-</pre><a href="#section-4.2.1-11" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.1-13" class="pilcrow">¶</a>
 </div>
-<p id="section-4.2.1-12">ML-BUA-sKEM encapsulation undoes the uniform encoding performed during key generation before calling ML-KEM.Encaps on the non-uniform public key.<a href="#section-4.2.1-12" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-4.2.1-13">
+<p id="section-4.2.1-14">ML-BUA-sKEM encapsulation undoes the uniform encoding performed during key generation before calling ML-KEM.Encaps on the non-uniform public key.<a href="#section-4.2.1-14" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2.1-15">
 <pre>
 ML-BUA-sKEM.Encaps
 
@@ -2015,15 +2050,15 @@ Output:
 
 Parameters:
 - ML-KEM, the ML-KEM parameter set
-- Kemeleon, A parameterized instance of Kemeleon with statistical distance parameter Kemeleon.t
+- Decode, the public-key encoding's inverse, instantiated with Kemeleon.DecodeEk
 
 def Encaps(upk):
-  pk = Kemeleon.DecodeEk(upk)
+  pk = Decode(upk)
   return ML-KEM.Encaps(pk)
-</pre><a href="#section-4.2.1-13" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.1-15" class="pilcrow">¶</a>
 </div>
-<p id="section-4.2.1-14">The decapsulation procedure for ML-BUA-sKEM is exactly the same as for ML-KEM.<a href="#section-4.2.1-14" class="pilcrow">¶</a></p>
-<div class="alignLeft art-text artwork" id="section-4.2.1-15">
+<p id="section-4.2.1-16">The decapsulation procedure for ML-BUA-sKEM is exactly the same as for ML-KEM.<a href="#section-4.2.1-16" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2.1-17">
 <pre>
 ML-BUA-sKEM.Decaps
 
@@ -2036,7 +2071,7 @@ Output:
 
 def Decaps(ct, sk):
   return ML-KEM.Decaps(ct, sk)
-</pre><a href="#section-4.2.1-15" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.1-17" class="pilcrow">¶</a>
 </div>
 </section>
 </div>
@@ -3963,8 +3998,10 @@ attackers (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>)
                 <p id="section-9.6-2.5.2.3.1">The CPace hash produces at least 32 bytes.<a href="#section-9.6-2.5.2.3.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-9.6-2.5.2.4">
-                <p id="section-9.6-2.5.2.4.1">For ML-BUA-sKEM, Kemeleon.t &gt;= 132, or another encoding whose statistical distance
-from uniform is at most 2^-128 per public key (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>).<a href="#section-9.6-2.5.2.4.1" class="pilcrow">¶</a></p>
+                <p id="section-9.6-2.5.2.4.1">The BUA-sKEM's public-key encoding (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>) has a statistical distance
+from uniform of at most 2^-128 per public key (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>). For ML-BUA-sKEM
+this requires Kemeleon.t &gt;= 132; a base KEM whose public keys are already uniform <span class="bcp14">MAY</span>
+use the identity encoding, for which this distance is zero.<a href="#section-9.6-2.5.2.4.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </li>
@@ -4323,8 +4360,8 @@ published in 2024 and 2025. <span>[<a href="#GRSV25" class="cite xref">GRSV25</a
 from a combiner of obfuscated KEMs; this relies on a non-standard KEM with larger public keys and
 ciphertexts. Kopis <span>[<a href="#Kopis26" class="cite xref">Kopis26</a>]</span> is a recently proposed KEM based on Module Learning-with-Rounding and
 nearly identical to Saber, whose public keys and ciphertexts are pseudorandom byte strings and whose
-algorithms are efficient and constant time with respect to all inputs. A BUA-sKEM based on Kopis would not need
-the Kemeleon encoding (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>), but Kopis has not been standardized. The security analysis backing this document's specific composition
+algorithms are efficient and constant time with respect to all inputs. A BUA-sKEM based on Kopis would use the identity
+function as its public-key encoding instead of the Kemeleon encoding (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>), but Kopis has not been standardized. The security analysis backing this document's specific composition
 <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> is similarly new. Concretely, <span>[<a href="#TEMPO" class="cite xref">TEMPO</a>]</span> identifies and fixes a timing side channel in
 OQUAKE's ML-KEM key-generation step (see <a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>) that was only discovered in 2025,
 after OQUAKE's core compiler had already been analyzed, illustrating that this design space is
@@ -4474,6 +4511,10 @@ engagement itself provides, rather than a prerequisite to starting that engageme
         <dd>
 <span class="refAuthor">Eaton, E.</span> and <span class="refAuthor">D. Stebila</span>, <span class="refTitle">"The 'quantum annoying' property of password-authenticated key exchange protocols"</span>, <span>n.d.</span>, <span>&lt;<a href="https://eprint.iacr.org/2021/696">https://eprint.iacr.org/2021/696</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="FRODOKEM">[FRODOKEM]</dt>
+        <dd>
+<span class="refAuthor">The FrodoKEM Team</span>, <span class="refTitle">"FrodoKEM: Practical Quantum-Secure Key Encapsulation from Generic Lattices"</span>, <span>n.d.</span>, <span>&lt;<a href="https://frodokem.org/">https://frodokem.org/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="Grover96">[Grover96]</dt>
         <dd>
 <span class="refAuthor">Grover, L. K.</span>, <span class="refTitle">"A fast quantum mechanical algorithm for database search"</span>, <span>n.d.</span>, <span>&lt;<a href="https://doi.org/10.1145/237814.237866">https://doi.org/10.1145/237814.237866</a>&gt;</span>. </dd>
@@ -4528,7 +4569,7 @@ engagement itself provides, rather than a prerequisite to starting that engageme
 <dd class="break"></dd>
 <dt id="TLS-PAKE">[TLS-PAKE]</dt>
         <dd>
-<span class="refAuthor">Bauman, L.</span>, <span class="refAuthor">Benjamin, D.</span>, <span class="refAuthor">Menon, S.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"A Password Authenticated Key Exchange Extension for TLS 1.3"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-tls-pake-02</span>, <time datetime="2026-07-06" class="refDate">6 July 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-tls-pake-02">https://datatracker.ietf.org/doc/html/draft-ietf-tls-pake-02</a>&gt;</span>. </dd>
+<span class="refAuthor">Bauman, L.</span>, <span class="refAuthor">Benjamin, D.</span>, <span class="refAuthor">Menon, S.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"A Password Authenticated Key Exchange Extension for TLS 1.3"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-tls-pake-03</span>, <time datetime="2026-11-17" class="refDate">17 November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-tls-pake-03">https://datatracker.ietf.org/doc/html/draft-ietf-tls-pake-03</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="VJWYMS25">[VJWYMS25]</dt>
         <dd>
@@ -4625,7 +4666,7 @@ Note that we ignore small constant factors.<a href="#appendix-A.1-1" class="pilc
             <p id="appendix-A.2-4.2.1">Attacker-chosen seeds: in an active attack, the responder encapsulates to a public key whose seed ρ was chosen by the attacker. The reduction in <span>[<a href="#TEMPO" class="cite xref">TEMPO</a>]</span> loses a factor equal to the number of seeds tried by the attacker because they may pick the most favorable of many matrices. We are not aware of any attacks that benefit from this choice, but we choose to be conservative in this regard. As a margin in case such an attack is found, this document prefers configurations that use ML-KEM-1024 (<a href="#configurations" class="auto internal xref">Section 9</a>): without tightening this term, ML-KEM-1024 still achieves approximately 118 bits of security against classical and 104 bits against quantum attackers, compared with 86 and 75 bits for ML-KEM-768, respectively.<a href="#appendix-A.2-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.3">
-            <p id="appendix-A.2-4.3.1">Public key encoding (Kemeleon): the public key uniformity advantage also includes the statistical distance between encoded KEM public keys and uniform bytestrings. An attacker can test this once per password guess, so this distance must be at most 2^-128 per public key. This treats the encoding's statistical distance separately from the public key uniformity of ML-KEM itself. In the paper, this would require an additional game hop that replaces all encoded public keys by uniform byte strings at a cost of at most t times the per-key distance. Kemeleon.EncodeEk meets this when we set Kemeleon's statistical distance parameter (Kemeleon.t) to at least 132 (Kemeleon allows values that match 76 + 8x).<a href="#appendix-A.2-4.3.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.2-4.3.1">Public key encoding: the public key uniformity advantage also includes the statistical distance between encoded KEM public keys and uniform bytestrings, contributed by the BUA-sKEM's public-key encoding (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>). An attacker can test this once per password guess, so this distance must be at most 2^-128 per public key. This treats the encoding's statistical distance separately from the public key uniformity of the base KEM itself. In the paper, this would require an additional game hop that replaces all encoded public keys by uniform byte strings at a cost of at most t times the per-key distance. For ML-BUA-sKEM, whose encoding is Kemeleon.EncodeEk, this holds when we set Kemeleon's statistical distance parameter (Kemeleon.t) to at least 132 (Kemeleon allows values that match 76 + 8x). A base KEM whose public keys are already uniform uses the identity encoding, for which this distance is zero.<a href="#appendix-A.2-4.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.4">
             <p id="appendix-A.2-4.4.1">Decryption failure: the term <code>q_ses * δ</code> requires a failure probability δ of at most 2^-128. ML-KEM's failure probability is below 2^-138 for all parameter sets <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>.<a href="#appendix-A.2-4.4.1" class="pilcrow">¶</a></p>
