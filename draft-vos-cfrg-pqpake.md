@@ -558,7 +558,12 @@ satisfy the following:
   most 2^-128, as required in {{params-oquake}}; and
 - `Encode` runs in constant time, performs no rejection sampling, and cannot fail, because
   in the PAKEs described in this specification the encoding is applied to secret-dependent
-  keys ({{timing-and-tempo}}). `Encode` is randomized, and its randomness MUST be kept secret.
+  keys ({{timing-and-tempo}}). If `Encode` is randomized, its randomness MUST be kept secret.
+
+These requirements deliberately rule out rejection-sampling encodings such as Kemeleon's
+`EncodeEkR`: because the encoding is applied to secret-dependent keys, an encoding that performs
+rejection sampling or that can fail on some encapsulation keys would leak information about those
+keys through its timing or failure behavior.
 
 A base KEM whose public keys are already uniform byte strings -- for example FrodoKEM
 {{FRODOKEM}}, whose power-of-two modulus makes its packed public keys uniform, or Kopis
@@ -566,6 +571,14 @@ A base KEM whose public keys are already uniform byte strings -- for example Fro
 and `Decode`. Such a KEM needs no separate encoding step and incurs no security regression:
 the encoded public keys are exactly the base KEM's public keys, so the statistical distance
 term in {{params-oquake}} is zero.
+
+Such a base KEM must still provide the splittable property ({{deps-BUA-sKEM}}) by supplying its
+own `Split` and `Combine`. For FrodoKEM, the public key is the public seed `seedA`, from which the
+matrix `A` is derived, together with the secret-dependent part `b`. Because `seedA` is sampled
+independently of the secret key, `Split` returns it as the secret-key-independent part `rho` and
+returns `b` as `ut`, and `Combine` reassembles the public key from the two. The byte offsets at
+which `rho` appears are specific to the base KEM and need not match those used by ML-BUA-sKEM
+below.
 
 Because ML-KEM's encapsulation keys are not uniform, ML-BUA-sKEM instantiates the public-key
 encoding with Kemeleon {{KEMELEON}}: `Encode` is `Kemeleon.EncodeEk` and `Decode` is
