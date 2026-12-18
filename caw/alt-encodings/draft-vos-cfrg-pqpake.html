@@ -1749,28 +1749,24 @@ byte string of length <code>n</code> bytes.<a href="#section-3.1-2.1.1" class="p
 two byte strings <code>a</code> and <code>b</code> of the same length.<a href="#section-3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-2.4">
-            <p id="section-3.1-2.4.1">The functions <code>bytes_to_int</code> and <code>int_to_bytes</code> convert
-byte strings to and from non-negative integers. bytes_to_int and int_to_bytes
-are implemented as OS2IP and I2OSP as described in <span>[<a href="#RFC8017" class="cite xref">RFC8017</a>]</span>, respectively.<a href="#section-3.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-3.1-2.5">
-            <p id="section-3.1-2.5.1">The function <code>lv_encode</code> encodes a byte string with a two-byte, big-endian
+            <p id="section-3.1-2.4.1">The function <code>lv_encode</code> encodes a byte string with a two-byte, big-endian
 length prefix. For example, lv_encode((0x00, 0x01, 0x02)) = (0x00, 0x03, 0x00, 0x01, 0x02).
+It fails if the byte string is longer than 65535 bytes.
 The function <code>lv_decode</code> parses a byte string that is expected to be encoded
 with a two-byte length preceding the remaining bytes, e.g.,
 <code>lv_decode((0x00, 0x03, 0x00, 0x01, 0x02)) = (0x00, 0x01, 0x02)</code>. Note that <code>lv_decode</code>
 can fail when the length of the actual bytes does not match that encoded in the
-prefix. For example, <code>lv_decode((0xFF, 0xFF, 0x00))</code> will fail.<a href="#section-3.1-2.5.1" class="pilcrow">¶</a></p>
+prefix. For example, <code>lv_decode((0xFF, 0xFF, 0x00))</code> will fail.<a href="#section-3.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.1-2.5">
+            <p id="section-3.1-2.5.1">The notation <code>bytes[l : h]</code> refers to the slice of byte array <code>bytes</code> starting
+at index <code>l</code> and ending at index <code>h-1</code>. For example, given <code>bytes = (0x00, 0x01, 0x02)</code>, then <code>bytes[0 : 1] = 0x00</code> and <code>bytes[0 : 3] = (0x00, 0x01, 0x02)</code>. Similarly, the notation <code>bytes[l :]</code> refers to the slice of the byte
+array <code>bytes</code> starting at <code>l</code> until the end of <code>bytes</code>, i.e., <code>bytes[l :] = bytes[l : len(bytes)]</code>.<a href="#section-3.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-3.1-2.6">
-            <p id="section-3.1-2.6.1">The notation <code>bytes[l..h]</code> refers to the slice of byte array <code>bytes</code> starting
-at index <code>l</code> and ending at index <code>h-1</code>. For example, given <code>bytes = (0x00, 0x01, 0x02)</code>, then <code>bytes[0..1] = 0x00</code> and <code>bytes[0..3] = (0x00, 0x01, 0x02)</code>. Similarly, the notation <code>bytes[l..]</code> refers to the slice of the byte
-array <code>bytes</code> starting at <code>l</code> until the end of <code>bytes</code>, i.e., <code>bytes[l..] = bytes[l..len(bytes)]</code>.<a href="#section-3.1-2.6.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-3.1-2.7">
-            <p id="section-3.1-2.7.1">The value <code>None</code> denotes an optional input that is not provided. Wherever such an
+            <p id="section-3.1-2.6.1">The value <code>None</code> denotes an optional input that is not provided. Wherever such an
 input is used as a byte string, e.g., in a concatenation, it is equivalent to the
-empty string <code>b""</code>.<a href="#section-3.1-2.7.1" class="pilcrow">¶</a></p>
+empty string <code>b""</code>. In particular, <code>lv_encode(None) = lv_encode(b"") = (0x00, 0x00)</code>.<a href="#section-3.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-3.1-3">All algorithms and procedures described in this document are laid out
@@ -1876,7 +1872,7 @@ attack (ANO-CCA), i.e. anonymous ciphertexts (ANO).<a href="#section-4.2-3.2.1" 
 <p id="section-4.2-4">These additional properties are crucial for the security of OQUAKE. In
 other words, one <span class="bcp14">MUST NOT</span> use a KEM that has no uniform public keys
 and/or no anonymous ciphertexts in place of a UPK-ANO-KEM.<a href="#section-4.2-4" class="pilcrow">¶</a></p>
-<p id="section-4.2-5">In this specification, we also require a third property: the KEM must be splittable. A splittable KEM (sKEM) implements the <code>Split(pk) -&gt; (ut, ⍴)</code> function and its inverse, which takes a public key and splits it into a part <code>⍴</code> that is independent of the KEM's secret key and can therefore be made public, and a part <code>ut</code> that does depend on the secret key. This property allows parties to perform variable-time operations on <code>⍴</code> without revealing information about the secret key. We use N⍴ to denote the byte-length of ⍴ and Nt to denote the byte-length of ut. We use <code>Combine(ut, ⍴) -&gt; pk</code> to refer to the inverse operation of <code>Split</code>.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
+<p id="section-4.2-5">In this specification, we also require a third property: the KEM must be splittable. A splittable KEM (sKEM) implements the <code>Split(pk) -&gt; (ut, rho)</code> function and its inverse, which takes a public key and splits it into a part <code>rho</code> that is independent of the KEM's secret key and can therefore be made public, and a part <code>ut</code> that does depend on the secret key. This property allows parties to perform variable-time operations on <code>rho</code> without revealing information about the secret key. We use Nrho to denote the byte-length of rho and Nt to denote the byte-length of ut. We use <code>Combine(ut, rho) -&gt; pk</code> to refer to the inverse operation of <code>Split</code>.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
 <p id="section-4.2-6">In the remainder of this specification, we abbreviate 'splittable binary UPK-ANO-KEM' as BUA-sKEM.
 A BUA-sKEM is constructed from a base KEM together with a public-key encoding: a configuration-specific
 pair of functions <code>Encode</code> and <code>Decode</code> that map the base KEM's encapsulation keys to and from uniform
@@ -1935,7 +1931,7 @@ no rejection sampling and cannot fail, rather than the rejection-sampling varian
 kept secret <span>[<a href="#KEMELEON" class="cite xref">KEMELEON</a>]</span>. ML-BUA-sKEM sets Kemeleon's statistical distance parameter
 Kemeleon.t to 132, which bounds the statistical distance between an encoded public key
 and a uniform byte string as required in <a href="#params-oquake" class="auto internal xref">Appendix A.2</a>.
-Because <code>Kemeleon.EncodeEk</code> leaves the final 32 bytes (⍴) of the encoding untouched,
+Because <code>Kemeleon.EncodeEk</code> leaves the final 32 bytes (rho) of the encoding untouched,
 the resulting uniform public key remains splittable in the same way as the
 underlying ML-KEM public key.<a href="#section-4.2.1-4" class="pilcrow">¶</a></p>
 <p id="section-4.2.1-5">This document uses the following parameter sets.<a href="#section-4.2.1-5" class="pilcrow">¶</a></p>
@@ -1952,7 +1948,7 @@ underlying ML-KEM public key.<a href="#section-4.2.1-4" class="pilcrow">¶</a></
                 <th class="text-left" rowspan="1" colspan="1">Kemeleon.t</th>
                 <th class="text-left" rowspan="1" colspan="1">Npk</th>
                 <th class="text-left" rowspan="1" colspan="1">Nt</th>
-                <th class="text-left" rowspan="1" colspan="1">N⍴</th>
+                <th class="text-left" rowspan="1" colspan="1">Nrho</th>
                 <th class="text-left" rowspan="1" colspan="1">Nct</th>
               </tr>
             </thead>
@@ -2001,7 +1997,7 @@ def KeyGen():
 <p id="section-4.2.1-9">With Kemeleon.t = 132, Kemeleon encodes each polynomial of an ML-KEM encapsulation key in 391 bytes instead of 384, so the uniform public keys produced by ML-BUA-sKEM are longer than those produced by ML-KEM.
 ML-BUA-sKEM encodes each integer output by Kemeleon's VectorEncode as a little-endian byte string of 391 bytes, and Kemeleon.DecodeEk decodes it in the same way.
 The final 32 bytes of the public key still represent the part that does not depend on the secret key.
-For this reason, N⍴ = 32 and Nt = ML-BUA-sKEM.Npk - 32.<a href="#section-4.2.1-9" class="pilcrow">¶</a></p>
+For this reason, Nrho = 32 and Nt = ML-BUA-sKEM.Npk - 32.<a href="#section-4.2.1-9" class="pilcrow">¶</a></p>
 <p id="section-4.2.1-10">For ML-BUA-sKEM, the split operation is defined as follows.<a href="#section-4.2.1-10" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-4.2.1-11">
 <pre>
@@ -2012,12 +2008,12 @@ Input:
 
 Output:
 - ut, part of the uniform public key that depends on the secret key
-- ⍴, part of the uniform public key that does NOT depend on the secret key
+- rho, part of the uniform public key that does NOT depend on the secret key
 
 def Split(upk):
   ut = upk[0 : ML-BUA-sKEM.Nt]
-  ⍴ = upk[ML-BUA-sKEM.Nt : ML-BUA-sKEM.Npk]
-  return ut, ⍴
+  rho = upk[ML-BUA-sKEM.Nt : ML-BUA-sKEM.Npk]
+  return ut, rho
 </pre><a href="#section-4.2.1-11" class="pilcrow">¶</a>
 </div>
 <p id="section-4.2.1-12">For ML-BUA-sKEM, the inverse of the split operation is concatenation.<a href="#section-4.2.1-12" class="pilcrow">¶</a></p>
@@ -2027,13 +2023,13 @@ ML-BUA-sKEM.Combine
 
 Input:
 - ut, part of the uniform public key that depends on the secret key
-- ⍴, part of the uniform public key that does NOT depend on the secret key
+- rho, part of the uniform public key that does NOT depend on the secret key
 
 Output:
 - upk, an ML-BUA-sKEM public key, a byte string of ML-BUA-sKEM.Npk bytes
 
-def Combine(ut, ⍴):
-  return ut || ⍴
+def Combine(ut, rho):
+  return ut || rho
 </pre><a href="#section-4.2.1-13" class="pilcrow">¶</a>
 </div>
 <p id="section-4.2.1-14">ML-BUA-sKEM encapsulation undoes the uniform encoding performed during key generation before calling ML-KEM.Encaps on the non-uniform public key.<a href="#section-4.2.1-14" class="pilcrow">¶</a></p>
@@ -2098,7 +2094,8 @@ into <code>L</code> bytes of output keying material.<a href="#section-4.3-2.2.1"
             <p id="section-4.3-2.3.1">Nx: The output size of the <code>Extract()</code> function in bytes.<a href="#section-4.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-4.3-3">Where an input to a KDF or KSF concatenates several fields, each variable-length field is encoded with <code>lv_encode</code>, so that distinct field values always yield distinct inputs.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
+<p id="section-4.3-3">Where an input to a KDF or KSF concatenates several fields, each variable-length field is encoded with <code>lv_encode</code>, so that distinct field values always yield distinct inputs.
+Variable-length values are never used as the salt of <code>Extract</code>, since HMAC, which HKDF uses, maps some distinct keys to the same key, e.g., keys that differ only in trailing zero bytes.<a href="#section-4.3-3" class="pilcrow">¶</a></p>
 <p id="section-4.3-4">The security analysis of the protocols in this document models the KDF as a random
 oracle. The KDF <span class="bcp14">MUST</span> therefore be one that is reasonably modeled as a random oracle,
 such as HKDF <span>[<a href="#RFC5869" class="cite xref">RFC5869</a>]</span> instantiated with SHA-256.<a href="#section-4.3-4" class="pilcrow">¶</a></p>
@@ -2149,22 +2146,31 @@ both parties agree on, such as an optional session identifier sid and optional
 client and server identifiers U and S (e.g., a device identifier, an IP address,
 or a URL). The secret_context binds confidential information shared by both
 parties, such as the session key of a preceding protocol stage; it is never sent
-on the wire. Both the public_context and the secret_context are optional; a party
-that does not use one passes the empty string b"" (equivalently, None). Two parties
-obtain matching session keys only if their PRS, public_context, and secret_context
-match. See <a href="#identities" class="auto internal xref">Section 11.4</a> for more discussion about the identities and how they are
-chosen in practice.<a href="#section-5-3" class="pilcrow">¶</a></p>
-<p id="section-5-4">The public_context is constructed from the optional sid, U, and S using the
-<code>EncodePublicContext</code> utility function. Each of sid, U, and S is optional and
-defaults to the empty string b"". Applications <span class="bcp14">MAY</span> include additional public
-information by prepending or appending it to the returned value. The byte-level
+on the wire. The secret_context is optional; a party that does not use one passes
+None. Two parties obtain matching session keys only if their PRS, public_context,
+and secret_context match. See <a href="#identities" class="auto internal xref">Section 11.4</a> for more discussion about the
+identities and how they are chosen in practice.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-4">The public_context is the output of the <code>EncodePublicContext</code> utility function,
+which encodes four optional inputs: sid, U, S, and a byte string extra that
+carries any other public information that both parties bind to the session.
+Each of these inputs defaults to None, so a party without public session
+information passes <code>EncodePublicContext()</code>.
+Public data that the initiator sends alongside its first message, such as offered
+parameters, can be bound by including it in extra, since the responder receives it
+before responding. Such data is only implicitly authenticated, so a party <span class="bcp14">MUST NOT</span>
+act on it before it has confirmed the session key. The augmented PAKEs confirm the
+session key during password confirmation; OQUAKE and CPaceOQUAKE do not, so an
+application that uses them has to confirm the key itself, e.g., by successfully
+processing a message protected with it. Data that the responder sends
+cannot be bound this way; an application can authenticate it after the protocol
+completes, e.g., under a key derived from the session key. The byte-level
 encoding produced by <code>EncodePublicContext</code>, along with the encodings of all
 protocol messages, is specified in <a href="#encodings" class="auto internal xref">Appendix C</a>; the main body of this document
 describes protocol messages abstractly as tuples of named fields.<a href="#section-5-4" class="pilcrow">¶</a></p>
 <p id="section-5-5">Along with its session key, each PAKE outputs a transcript hash th, computed with the TH function below.
 The th publicly binds to the public_context and to all protocol messages of
 the session.
-When a protocol in this document sequentially composes two sub-protocols, the later protocol uses the preceding's th as its public_context, binding them together.
+When a protocol in this document sequentially composes two sub-protocols, the later one binds the preceding one's th: Stage 2 of CPaceOQUAKE uses it as the sid in its public_context (<a href="#CPaceOQUAKE" class="auto internal xref">Section 7</a>), and password confirmation in the augmented PAKEs takes it as an input (<a href="#pwconf" class="auto internal xref">Section 8.1.2</a>).
 Applications can also use th to bind a higher-level protocol to a PAKE session.
 An implementation does not need to expose th to its callers.<a href="#section-5-5" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5-6">
@@ -2251,7 +2257,7 @@ OQUAKE.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -2264,28 +2270,29 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
   (sk, pk) = BUA-sKEM.KeyGen()
-  (ut, ⍴) = BUA-sKEM.Split(pk)
+  (ut, rho) = BUA-sKEM.Split(pk)
 
   r = random(Nr)
 
-  // T = XOR(ut, H(effective_PRS, ⍴, r))
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || r)
+  // T = XOR(ut, H(effective_PRS, rho, r))
+  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
   T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
   T = XOR(ut, T_pad)
 
-  // s = XOR(r, H(effective_PRS, ⍴, T))
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || T)
+  // s = XOR(r, H(effective_PRS, rho, T))
+  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
   s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
   s = XOR(r, s_pad)
 
-  msg = (s, T, ⍴)
+  msg = (s, T, rho)
 
-  return State(effective_PRS, sk, pk, ⍴, s, T, public_context), msg
+  return State(effective_PRS, sk, pk, rho, s, T, public_context), msg
 </pre><a href="#section-6.1-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -2304,7 +2311,7 @@ OQUAKE.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the initiator's protocol message
 
@@ -2319,30 +2326,31 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Respond(PRS, public_context, secret_context, init_msg):
-  (s, T, ⍴) = init_msg
+  (s, T, rho) = init_msg
 
-  prk_ePRS = KDF.Extract(PRS, DST || "OQUAKE-context" ||
-                         lv_encode(public_context) || lv_encode(secret_context))
+  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
+                         lv_encode(public_context) ||
+                         lv_encode(secret_context))
   effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
 
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || T)
+  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
   s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
   r = XOR(s, s_pad)
 
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || ⍴ || r)
+  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
   T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
   ut = XOR(T, T_pad)
 
-  pk = BUA-sKEM.Combine(ut, ⍴)
+  pk = BUA-sKEM.Combine(ut, rho)
   (k, ct) = BUA-sKEM.Encaps(pk)
 
   prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || ⍴ || pk || ct || k)
+                       s || T || rho || pk || ct || k)
   h = KDF.Expand(prk_sk, DST || "confirm", Nkc)
   key = KDF.Expand(prk_sk, DST || "key", Nkey)
 
   resp_msg = (ct, h)
-  th = TH("OQUAKE", public_context, s, T, ⍴, ct, h)
+  th = TH("OQUAKE", public_context, s, T, rho, ct, h)
 
   return resp_msg, key, th
 </pre><a href="#section-6.2-2" class="pilcrow">¶</a>
@@ -2382,10 +2390,10 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Finish(state, resp_msg):
-  (effective_PRS, sk, pk, ⍴, s, T, public_context) = state
+  (effective_PRS, sk, pk, rho, s, T, public_context) = state
   (ct, h) = resp_msg
 
-  th = TH("OQUAKE", public_context, s, T, ⍴, ct, h)
+  th = TH("OQUAKE", public_context, s, T, rho, ct, h)
 
   try:
     k = BUA-sKEM.Decaps(ct, sk)
@@ -2393,7 +2401,7 @@ def Finish(state, resp_msg):
     return random(Nkey), th
 
   prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || ⍴ || pk || ct || k)
+                       s || T || rho || pk || ct || k)
   h_expected = KDF.Expand(prk_sk, DST || "confirm", Nkc)
   if h != h_expected:
     return random(Nkey), th
@@ -2423,7 +2431,7 @@ For example, it remains secure either if a quantum-capable attacker breaks CPace
 The reason a parallel combination of CPace and OQUAKE does not achieve best-of-both-worlds security is that it requires both underlying PAKEs to hide the password unconditionally.
 For more information, see <a href="#hybrid-design" class="auto internal xref">Section 11.1</a>.<a href="#section-7-2" class="pilcrow">¶</a></p>
 <p id="section-7-3">The sequential combiner overcomes this limitation: it only requires Stage 1's PAKE to unconditionally hide the password.
-The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=th1.
+The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=EncodePublicContext(sid=th1).
 Stage 2 derives an effective password from (PRS, th1, SK1) and uses it throughout.
 The final session key is derived from Stage 2's session key, SK1, and Stage 2's transcript hash, which covers both stages.
 See the diagram below.<a href="#section-7-3" class="pilcrow">¶</a></p>
@@ -2492,7 +2500,7 @@ Upon receiving the client's first message, the server finishes CPace and uses it
 The server sends its CPace response along with its first OQUAKE message.
 After that, the client finishes CPace and responds to OQUAKE.<a href="#section-7-7" class="pilcrow">¶</a></p>
 <p id="section-7-8">Unlike OQUAKE, CPaceOQUAKE does not require a shared session identifier sid, although this is strongly recommended.
-The public_context of OQUAKE is CPace's transcript hash, which covers the public_context and the messages Ya and Yb.
+OQUAKE's public_context has CPace's transcript hash as its sid, which covers the public_context and the messages Ya and Yb.
 Since each party contributes a fresh Ya or Yb, it is unique to the session even if the application provides no sid.<a href="#section-7-8" class="pilcrow">¶</a></p>
 <p id="section-7-9">See the diagram below for an overview of the protocol flow.
 There are four functions: Init and InitiatorFinish are intended to be called by the client, and Respond and ResponderFinish are intended to be called by the server.
@@ -2562,7 +2570,7 @@ CPaceOQUAKE.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -2585,7 +2593,7 @@ def Init(PRS, public_context, secret_context):
 <a href="#section-7.2" class="section-number selfRef">7.2. </a><a href="#name-server-response" class="section-name selfRef">Server Response</a>
         </h3>
 <p id="section-7.2-1">The server finishes CPace and initiates OQUAKE (Stage 2), using the CPace session key as OQUAKE's
-secret_context and the CPace transcript hash as OQUAKE's public_context.
+secret_context and the CPace transcript hash as the sid in OQUAKE's public_context.
 The server <span class="bcp14">MUST</span> abort if its received message does not have the correct length.<a href="#section-7.2-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-7.2-2">
 <pre>
@@ -2593,7 +2601,7 @@ CPaceOQUAKE.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the message received from the client
 
@@ -2609,7 +2617,8 @@ def Respond(PRS, public_context, secret_context, init_msg):
   Ya = init_msg
 
   key1, Yb, th1 = CPace.Respond(PRS, public_context, secret_context, Ya)
-  ctx2, oquake_init = OQUAKE.Init(PRS, th1, key1)
+  public_context2 = EncodePublicContext(sid=th1)
+  ctx2, oquake_init = OQUAKE.Init(PRS, public_context2, key1)
 
   resp_msg = (Yb, oquake_init)
 
@@ -2633,7 +2642,7 @@ CPaceOQUAKE.InitiatorFinish
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - state, the state generated by CPaceOQUAKE.Init
 - resp_msg, the message received from the server
@@ -2654,7 +2663,9 @@ def InitiatorFinish(PRS, public_context, secret_context, state, resp_msg):
   (Yb, oquake_init) = resp_msg
 
   key1, th1 = CPace.Finish(ctx1, public_context, Yb)
-  msg, key2, th2 = OQUAKE.Respond(PRS, th1, key1, oquake_init)
+  public_context2 = EncodePublicContext(sid=th1)
+  msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1,
+                                  oquake_init)
 
   prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
   client_key = KDF.Expand(prk, DST || "key", Nkey)
@@ -2718,7 +2729,9 @@ OQUAKE+ (<a href="#oquakeplus" class="auto internal xref">Section 8.2</a>) appli
         </h3>
 <p id="section-8.1-1">The transformation transforms a symmetric PAKE into an asymmetric (augmented) PAKE, in which the
 server stores a verifier for the client's password, instead of the password itself.
-It is a close variant of the `augmented PAKE' constructions presented in <span>[<a href="#LLH24" class="cite xref">LLH24</a>]</span> and in <span>[<a href="#Gu24" class="cite xref">Gu24</a>]</span>.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+It is a close variant of the `augmented PAKE' constructions presented in <span>[<a href="#LLH24" class="cite xref">LLH24</a>]</span> and in <span>[<a href="#Gu24" class="cite xref">Gu24</a>]</span>.
+The functions in this section use the configuration's PC-KDF, PC-KSF, and KEM as their KDF, KSF, and KEM,
+whereas the symmetric PAKE uses the PAKE-KDF (<a href="#configurations" class="auto internal xref">Section 9</a>).<a href="#section-8.1-1" class="pilcrow">¶</a></p>
 <p id="section-8.1-2">The verifier consists of three parts, derived from the output of a key stretching function on the client's password and a random secret.
 The first Nv bytes of the KSF output are denoted v, which makes up the first part of the verifier.
 The remaining KEM.Nseed bytes, which we call the seed, are combined with kem_blind, a secret random blinding value, to derive a KEM key pair.
@@ -2797,7 +2810,8 @@ a protocol for registering clients.<a href="#section-8.1.1-1" class="pilcrow">¶
 <p id="section-8.1.1.1-1">Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
 To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
 These identifiers identify the registration and do not have to be equal to any identifiers in the public_context; see <a href="#asymmetric-identities" class="auto internal xref">Section 11.4.2</a>.
-The material required for the verifier is generated as follows:<a href="#section-8.1.1.1-1" class="pilcrow">¶</a></p>
+GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
+takes a fixed-length input. The material required for the verifier is generated as follows:<a href="#section-8.1.1.1-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-8.1.1.1-2">
 <pre>
 GenVerifierMaterial
@@ -2813,12 +2827,14 @@ Output:
 
 Parameters:
 - KEM, a KEM instance
+- KDF, a KDF instance
 - KSF, a parameterized KSF instance
 - DST, domain separation tag, a byte string
 
 def GenVerifierMaterial(PRS, salt, U, S):
-  material = KSF.Stretch(DST || lv_encode(PRS) || lv_encode(U) || lv_encode(S),
-                         salt, Nv + KEM.Nseed)
+  ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                          lv_encode(U) || lv_encode(S))
+  material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
   v = material[0:Nv]
   seed = material[Nv:Nv + KEM.Nseed]
   return v, seed
@@ -3151,7 +3167,7 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -3182,7 +3198,7 @@ OQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the initiator's protocol message
 - pk, part of the client's registered verifier, a KEM public key
@@ -3385,7 +3401,7 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -3415,7 +3431,7 @@ CPaceOQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - init_msg, the message received from the client
 
@@ -3583,7 +3599,9 @@ Each configuration has an identifier containing the protocol name, CPace group (
 Each names only the components the protocol uses, and a protocol that builds on another inherits that protocol's entries.
 As a result, each CPaceOQUAKE+ configuration combines the entries of the corresponding CPaceOQUAKE and OQUAKE+ configurations, with a hybrid KEM in place of ML-KEM as the password confirmation KEM.<a href="#section-9-3" class="pilcrow">¶</a></p>
 <p id="section-9-4">The parameters in <a href="#config-params" class="auto internal xref">Section 9.1</a> are common to all configurations.<a href="#section-9-4" class="pilcrow">¶</a></p>
-<p id="section-9-5">Each DST below is a randomly generated 32-byte string, given in hexadecimal.
+<p id="section-9-5">Each DST below is the SHA3-256 hash <span>[<a href="#FIPS202" class="cite xref">FIPS202</a>]</span> of the configuration's identifier,
+i.e., DST = SHA3-256(identifier), where the identifier is encoded in ASCII.
+The DST is the 32-byte hash value, given in hexadecimal.
 When one protocol builds on another, the DST of the outermost configuration applies
 throughout, including within the inner protocols. The DST
 values below are therefore alternatives, not values to be combined: an
@@ -3637,7 +3655,7 @@ no prefix is needed.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
               <p id="section-9.2.1-2.3.1">KDF: HKDF-SHA-256<a href="#section-9.2.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.2.1-2.4">
-              <p id="section-9.2.1-2.4.1">DST: 601ed384c5775ddd3021f51a4660fff24bf4eaa7845a958b2cade75289d184cd<a href="#section-9.2.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.2.1-2.4.1">DST: 3517debdf9fd6dac46bba0ed2c44cd88ed54aa24f66da1d3dbd044108382279c<a href="#section-9.2.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3659,7 +3677,7 @@ no prefix is needed.<a href="#section-9.2-1" class="pilcrow">¶</a></p>
               <p id="section-9.2.2-2.3.1">KDF: HKDF-SHA-256<a href="#section-9.2.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.2.2-2.4">
-              <p id="section-9.2.2-2.4.1">DST: ca45261d9fe329b856389ebbf7f37ffa76c0034d8fc356454e1291d7d23e2045<a href="#section-9.2.2-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.2.2-2.4.1">DST: 03f8527c5faad4e3f01a42077ab96e8bfdeb0bda8938e7cd3cf8819a0e5b4a30<a href="#section-9.2.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3703,7 +3721,7 @@ same ML-KEM parameter set in OQUAKE and for password confirmation.<a href="#sect
               <p id="section-9.3.1-2.6.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.3.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.3.1-2.7">
-              <p id="section-9.3.1-2.7.1">DST: 284e89132c00ba4f49e66d0af9e63c4c8efa701ce4b66bb6fcf1ce9cc5c35be1<a href="#section-9.3.1-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.3.1-2.7.1">DST: 9df465c7995074c5e7109414fc5fbb55a4b085d07e2804ee62e9b77c32cc01d8<a href="#section-9.3.1-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3734,7 +3752,7 @@ same ML-KEM parameter set in OQUAKE and for password confirmation.<a href="#sect
               <p id="section-9.3.2-2.6.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1) <span>[<a href="#SCRYPT" class="cite xref">SCRYPT</a>]</span><a href="#section-9.3.2-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.3.2-2.7">
-              <p id="section-9.3.2-2.7.1">DST: 2a1a96e307871d45a9739c7193eeb04d6f52d17c67a52f762e5aae17df1ee5e6<a href="#section-9.3.2-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.3.2-2.7.1">DST: 42f3aad125f1d7cba6469d87a6e40bf5d4a647d7a74de9e64cb404474641e29f<a href="#section-9.3.2-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3767,13 +3785,16 @@ This corresponds to the <code>oquake-mlbuaskem1024</code> configuration.<a href=
               <p id="section-9.4.1-2.3.1">CPace-Hash: SHA-512<a href="#section-9.4.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.1-2.4">
-              <p id="section-9.4.1-2.4.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.1-2.4.1">Ny: 32<a href="#section-9.4.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.1-2.5">
-              <p id="section-9.4.1-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.1-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.1-2.5.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.1-2.6">
-              <p id="section-9.4.1-2.6.1">DST: 443e3089985f0f8dddfb20cc5e8618f447bdcfe6dd39abb23911cd784c075120<a href="#section-9.4.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.1-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.1-2.6.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.4.1-2.7">
+              <p id="section-9.4.1-2.7.1">DST: 4376e45164b77d12ea4d1a2e0ec94cbffea3c7ee185d98bb27c895dbfb90dab9<a href="#section-9.4.1-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3796,13 +3817,16 @@ This corresponds to the <code>oquake-mlbuaskem768</code> configuration.<a href="
               <p id="section-9.4.2-2.3.1">CPace-Hash: SHA-512<a href="#section-9.4.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.2-2.4">
-              <p id="section-9.4.2-2.4.1">BUA-sKEM: ML-BUA-sKEM-768 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.2-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.2-2.4.1">Ny: 32<a href="#section-9.4.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.2-2.5">
-              <p id="section-9.4.2-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.2-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.2-2.5.1">BUA-sKEM: ML-BUA-sKEM-768 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.2-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.2-2.6">
-              <p id="section-9.4.2-2.6.1">DST: c2ef9d7f73324735ec5614f331fa49c86c05be3430996c46816fca59d778380b<a href="#section-9.4.2-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.2-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.2-2.6.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.4.2-2.7">
+              <p id="section-9.4.2-2.7.1">DST: 10a563e8c87297f91b4664718b1e30dc5ecd6c7a666e0e38458def0bc9cec29e<a href="#section-9.4.2-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3825,13 +3849,16 @@ This corresponds to the <code>oquake-mlbuaskem1024</code> configuration.<a href=
               <p id="section-9.4.3-2.3.1">CPace-Hash: SHA-384<a href="#section-9.4.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.3-2.4">
-              <p id="section-9.4.3-2.4.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.3-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.3-2.4.1">Ny: 97<a href="#section-9.4.3-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.3-2.5">
-              <p id="section-9.4.3-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.3-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.3-2.5.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.4.3-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.4.3-2.6">
-              <p id="section-9.4.3-2.6.1">DST: 1c8604e01071bc2bee8e4132399ded88a9f83c23ed8ab7130d2d2e0b597c0fb5<a href="#section-9.4.3-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.4.3-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.4.3-2.6.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.4.3-2.7">
+              <p id="section-9.4.3-2.7.1">DST: 8a1b85904fd7790c24a31c7004fa04696dcc80e90697c9ead9a1263469bbcc59<a href="#section-9.4.3-2.7.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3865,22 +3892,25 @@ The latter is used by X-Wing.<a href="#section-9.5.1-1" class="pilcrow">¶</a></
               <p id="section-9.5.1-2.3.1">CPace-Hash: SHA-512<a href="#section-9.5.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.4">
-              <p id="section-9.5.1-2.4.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.1-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.4.1">Ny: 32<a href="#section-9.5.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.5">
-              <p id="section-9.5.1-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.1-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.5.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.6">
-              <p id="section-9.5.1-2.6.1">KEM: X-Wing <span>[<a href="#XWING" class="cite xref">XWING</a>]</span>, where Nseed = 32, Nct = 1120, and Npk = 1216.<a href="#section-9.5.1-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.7">
-              <p id="section-9.5.1-2.7.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.1-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.7.1">KEM: X-Wing <span>[<a href="#XWING" class="cite xref">XWING</a>]</span>, where Nseed = 32, Nct = 1120, and Npk = 1216.<a href="#section-9.5.1-2.7.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.8">
-              <p id="section-9.5.1-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.1-2.8.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.8.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.1-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.1-2.9">
-              <p id="section-9.5.1-2.9.1">DST: 7de162c387ba1bad9c790e7e56bd245d6753d045185cbc3972eba34ddac1a9db<a href="#section-9.5.1-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.1-2.9.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.1-2.9.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.5.1-2.10">
+              <p id="section-9.5.1-2.10.1">DST: 026279b36eab750f6198447e2050773c59ed3ad33b852aa4edb1eda24904c331<a href="#section-9.5.1-2.10.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3903,22 +3933,25 @@ This corresponds to the <code>cpaceoquake-p384-mlbuaskem1024</code> configuratio
               <p id="section-9.5.2-2.3.1">CPace-Hash: SHA-384<a href="#section-9.5.2-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.4">
-              <p id="section-9.5.2-2.4.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.2-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.4.1">Ny: 97<a href="#section-9.5.2-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.5">
-              <p id="section-9.5.2-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.2-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.5.1">BUA-sKEM: ML-BUA-sKEM-1024 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.2-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.6">
-              <p id="section-9.5.2-2.6.1">KEM: MLKEM1024-P384 <span>[<a href="#CONCRETE-HYBRID-KEMS" class="cite xref">CONCRETE-HYBRID-KEMS</a>]</span>, where Nseed = 32, Nct = 1665, and Npk = 1665.<a href="#section-9.5.2-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.2-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.7">
-              <p id="section-9.5.2-2.7.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.2-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.7.1">KEM: MLKEM1024-P384 <span>[<a href="#CONCRETE-HYBRID-KEMS" class="cite xref">CONCRETE-HYBRID-KEMS</a>]</span>, where Nseed = 32, Nct = 1665, and Npk = 1665.<a href="#section-9.5.2-2.7.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.8">
-              <p id="section-9.5.2-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.2-2.8.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.8.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.2-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.2-2.9">
-              <p id="section-9.5.2-2.9.1">DST: d8fcdaf8c2c8c429a2ff93ff658d07050017487dc367d11cabb54f2a7dd2b5fd<a href="#section-9.5.2-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.2-2.9.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.2-2.9.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.5.2-2.10">
+              <p id="section-9.5.2-2.10.1">DST: 2c78b145fe7bbbfdbdaafe3b0816bfdddcdc3f8cdefc0aecd0a5e6e9889dbc0a<a href="#section-9.5.2-2.10.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3941,22 +3974,25 @@ This corresponds to the <code>cpaceoquake-x25519-mlbuaskem768</code> configurati
               <p id="section-9.5.3-2.3.1">CPace-Hash: SHA-512<a href="#section-9.5.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.4">
-              <p id="section-9.5.3-2.4.1">BUA-sKEM: ML-BUA-sKEM-768 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.3-2.4.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.4.1">Ny: 32<a href="#section-9.5.3-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.5">
-              <p id="section-9.5.3-2.5.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.3-2.5.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.5.1">BUA-sKEM: ML-BUA-sKEM-768 (<a href="#tab-ml-bua-skem" class="auto internal xref">Table 1</a>)<a href="#section-9.5.3-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.6">
-              <p id="section-9.5.3-2.6.1">KEM: X-Wing <span>[<a href="#XWING" class="cite xref">XWING</a>]</span>, where Nseed = 32, Nct = 1120, and Npk = 1216.<a href="#section-9.5.3-2.6.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.6.1">PAKE-KDF: HKDF-SHA-256<a href="#section-9.5.3-2.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.7">
-              <p id="section-9.5.3-2.7.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.3-2.7.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.7.1">KEM: X-Wing <span>[<a href="#XWING" class="cite xref">XWING</a>]</span>, where Nseed = 32, Nct = 1120, and Npk = 1216.<a href="#section-9.5.3-2.7.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.8">
-              <p id="section-9.5.3-2.8.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.3-2.8.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.8.1">PC-KDF: HKDF-SHA-256<a href="#section-9.5.3-2.8.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-9.5.3-2.9">
-              <p id="section-9.5.3-2.9.1">DST: 07d746a69c979f51e46d0051f0878a05ac5ec457d93c72ec6b814f528aae46f2<a href="#section-9.5.3-2.9.1" class="pilcrow">¶</a></p>
+              <p id="section-9.5.3-2.9.1">PC-KSF: scrypt(N = 32768, r = 8, p = 1)<a href="#section-9.5.3-2.9.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-9.5.3-2.10">
+              <p id="section-9.5.3-2.10.1">DST: f9e3180dd0c92c50b7c4184aea0b3f68a31a62cd6fe5e0c85a4dc3b846e8de58<a href="#section-9.5.3-2.10.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </section>
@@ -3981,8 +4017,11 @@ This corresponds to the <code>cpaceoquake-x25519-mlbuaskem768</code> configurati
 as listed in the corresponding subsection above.<a href="#section-9.6-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.6-2.4">
-            <p id="section-9.6-2.4.1">DST <span class="bcp14">SHOULD</span> be a randomly generated 32-byte string, distinct from the DST of any
-other configuration.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-9.6-2.4.1">A configuration's identifier <span class="bcp14">MUST</span> be distinct from the identifier of any other
+configuration, and its DST <span class="bcp14">MUST</span> be the SHA3-256 hash of its identifier, as for the
+configurations in this document. Since no registry enforces this, a configuration
+defined in another document <span class="bcp14">SHOULD</span> use an identifier that starts with a name unique
+to that document.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-9.6-2.5">
             <p id="section-9.6-2.5.1">A configuration <span class="bcp14">MUST</span> meet the following minimums, which follow from the analysis in <a href="#params" class="auto internal xref">Appendix A</a>:<a href="#section-9.6-2.5.1" class="pilcrow">¶</a></p>
@@ -3992,7 +4031,7 @@ other configuration.<a href="#section-9.6-2.4.1" class="pilcrow">¶</a></p>
 attackers (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>), which excludes ML-KEM-512.<a href="#section-9.6-2.5.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-9.6-2.5.2.2">
-                <p id="section-9.6-2.5.2.2.1">Nr &gt;= 64, Nkc &gt;= 32, Nv &gt;= 32, and Nkey &gt;= 32.<a href="#section-9.6-2.5.2.2.1" class="pilcrow">¶</a></p>
+                <p id="section-9.6-2.5.2.2.1">Nr &gt;= 64, Nkc &gt;= 32, Nv &gt;= 32, Nkey &gt;= 32, and the KDF's Nx &gt;= 32.<a href="#section-9.6-2.5.2.2.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-9.6-2.5.2.3">
                 <p id="section-9.6-2.5.2.3.1">The CPace hash produces at least 32 bytes.<a href="#section-9.6-2.5.2.3.1" class="pilcrow">¶</a></p>
@@ -4442,10 +4481,6 @@ engagement itself provides, rather than a prerequisite to starting that engageme
         <dd>
 <span class="refAuthor">Krawczyk, H.</span> and <span class="refAuthor">P. Eronen</span>, <span class="refTitle">"HMAC-based Extract-and-Expand Key Derivation Function (HKDF)"</span>, <span class="seriesInfo">RFC 5869</span>, <span class="seriesInfo">DOI 10.17487/RFC5869</span>, <time datetime="2010-05" class="refDate">May 2010</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc5869">https://www.rfc-editor.org/rfc/rfc5869</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="RFC8017">[RFC8017]</dt>
-        <dd>
-<span class="refAuthor">Moriarty, K., Ed.</span>, <span class="refAuthor">Kaliski, B.</span>, <span class="refAuthor">Jonsson, J.</span>, and <span class="refAuthor">A. Rusch</span>, <span class="refTitle">"PKCS #1: RSA Cryptography Specifications Version 2.2"</span>, <span class="seriesInfo">RFC 8017</span>, <span class="seriesInfo">DOI 10.17487/RFC8017</span>, <time datetime="2016-11" class="refDate">November 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8017">https://www.rfc-editor.org/rfc/rfc8017</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="RFC8174">[RFC8174]</dt>
         <dd>
 <span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
@@ -4611,11 +4646,28 @@ engagement itself provides, rather than a prerequisite to starting that engageme
         <h3 id="name-conventions">
 <a href="#appendix-A.1" class="section-number selfRef">A.1. </a><a href="#name-conventions" class="section-name selfRef">Conventions</a>
         </h3>
-<p id="appendix-A.1-1">In the subsections below, <code>q_ses</code> denotes the number of sessions and <code>q_X</code> the number of queries to random oracle X.
-The sum of all these <code>q_*</code> values is at most t.
+<p id="appendix-A.1-1">In the subsections below, the following values count the attacker's queries:<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-A.1-2.1">
+            <p id="appendix-A.1-2.1.1"><code>q_ses</code>: the number of sessions.<a href="#appendix-A.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.1-2.2">
+            <p id="appendix-A.1-2.2.1"><code>q_H1</code> and <code>q_H2</code>: the numbers of queries to the two random oracles of OQUAKE's Feistel network, which derive T_pad and s_pad.<a href="#appendix-A.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.1-2.3">
+            <p id="appendix-A.1-2.3.1"><code>q_H</code>: the number of queries to the random oracle in the bounds for CPaceOQUAKE (<a href="#params-cpaceoquake" class="auto internal xref">Appendix A.5</a>).<a href="#appendix-A.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.1-2.4">
+            <p id="appendix-A.1-2.4.1"><code>q_pb</code>: the number of KSF evaluations.<a href="#appendix-A.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.1-2.5">
+            <p id="appendix-A.1-2.5.1"><code>q_KDF</code>: the number of KDF queries.<a href="#appendix-A.1-2.5.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="appendix-A.1-3">The sum of all these <code>q_*</code> values is at most t.
 A term meets the target if it is at most t/2^128 for every t up to 2^128.
 In particular, a term t^k / 2^n meets the target if n &gt;= 128 * k.
-Note that we ignore small constant factors.<a href="#appendix-A.1-1" class="pilcrow">¶</a></p>
+Note that we ignore small constant factors.<a href="#appendix-A.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="params-oquake">
@@ -4663,7 +4715,7 @@ Note that we ignore small constant factors.<a href="#appendix-A.1-1" class="pilc
             <p id="appendix-A.2-4.1.1">BUA-sKEM security: the one-wayness, anonymity, and public key uniformity advantages of the BUA-sKEM are multiplied by <code>q_ses * q_H1 * q_H2</code>. These factors count positions for a challenge instance, so we tighten these terms as described in <a href="#params" class="auto internal xref">Appendix A</a>. The underlying KEM then needs b &gt;= 128 against both classical and quantum attackers. Both ML-KEM-768 and ML-KEM-1024 achieve this, but ML-KEM-512 does not.<a href="#appendix-A.2-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.2">
-            <p id="appendix-A.2-4.2.1">Attacker-chosen seeds: in an active attack, the responder encapsulates to a public key whose seed ρ was chosen by the attacker. The reduction in <span>[<a href="#TEMPO" class="cite xref">TEMPO</a>]</span> loses a factor equal to the number of seeds tried by the attacker because they may pick the most favorable of many matrices. We are not aware of any attacks that benefit from this choice, but we choose to be conservative in this regard. As a margin in case such an attack is found, this document prefers configurations that use ML-KEM-1024 (<a href="#configurations" class="auto internal xref">Section 9</a>): without tightening this term, ML-KEM-1024 still achieves approximately 118 bits of security against classical and 104 bits against quantum attackers, compared with 86 and 75 bits for ML-KEM-768, respectively.<a href="#appendix-A.2-4.2.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.2-4.2.1">Attacker-chosen seeds: in an active attack, the responder encapsulates to a public key whose seed rho was chosen by the attacker. The reduction in <span>[<a href="#TEMPO" class="cite xref">TEMPO</a>]</span> loses a factor equal to the number of seeds tried by the attacker because they may pick the most favorable of many matrices. We are not aware of any attacks that benefit from this choice, but we choose to be conservative in this regard. As a margin in case such an attack is found, this document prefers configurations that use ML-KEM-1024 (<a href="#configurations" class="auto internal xref">Section 9</a>): without tightening this term, ML-KEM-1024 still achieves approximately 118 bits of security against classical and 104 bits against quantum attackers, compared with 86 and 75 bits for ML-KEM-768, respectively.<a href="#appendix-A.2-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.2-4.3">
             <p id="appendix-A.2-4.3.1">Public key encoding: the public key uniformity advantage also includes the statistical distance between encoded KEM public keys and uniform bytestrings, contributed by the BUA-sKEM's public-key encoding (<a href="#deps-BUA-sKEM" class="auto internal xref">Section 4.2</a>). An attacker can test this once per password guess, so this distance must be at most 2^-128 per public key. This treats the encoding's statistical distance separately from the public key uniformity of the base KEM itself. In the paper, this would require an additional game hop that replaces all encoded public keys by uniform byte strings at a cost of at most t times the per-key distance. For ML-BUA-sKEM, whose encoding is Kemeleon.EncodeEk, this holds when we set Kemeleon's statistical distance parameter (Kemeleon.t) to at least 132 (Kemeleon allows values that match 76 + 8x). A base KEM whose public keys are already uniform uses the identity encoding, for which this distance is zero.<a href="#appendix-A.2-4.3.1" class="pilcrow">¶</a></p>
@@ -4691,8 +4743,7 @@ Note that we ignore small constant factors.<a href="#appendix-A.1-1" class="pilc
         </h3>
 <p id="appendix-A.3-1">In addition to the terms of the symmetric PAKE (<a href="#params-oquake" class="auto internal xref">Appendix A.2</a>), Theorem 3 of
 <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> bounds the PAKE-to-aPAKE transformation with the following terms.
-Here <code>q_pb</code> denotes the number of KSF evaluations.
-Together, these terms require Nv &gt;= 32 and Nkc &gt;= 32.<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
+Together, these terms require Nv &gt;= 32, Nkc &gt;= 32, and Nx &gt;= 32 for the KDF.<a href="#appendix-A.3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A.3-2.1">
             <p id="appendix-A.3-2.1.1">KEM security: the IND-CCA advantage of the KEM has a factor <code>q_ses</code>, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b &gt;= 128. ML-KEM-768, ML-KEM-1024, and the hybrid KEMs X-Wing and MLKEM768-P256 (which use ML-KEM-768) and MLKEM1024-P384 (which uses ML-KEM-1024) achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.<a href="#appendix-A.3-2.1.1" class="pilcrow">¶</a></p>
@@ -4701,13 +4752,16 @@ Together, these terms require Nv &gt;= 32 and Nkc &gt;= 32.<a href="#appendix-A.
             <p id="appendix-A.3-2.2.1">Verifier collisions: <code>q_pb^2 / 2^(8 * Nv + 1)</code> requires Nv &gt;= 32. Collision finding does not get a quantum speed-up.<a href="#appendix-A.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.3">
-            <p id="appendix-A.3-2.3.1">Confirmation value collisions: collisions between confirmation values occur with probability <code>t^2 / 2^(8 * Nkc)</code>, which requires Nkc &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it as for the tag h in OQUAKE.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.3.1">KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability <code>q_KDF^2 / 2^(8 * Nx + 1)</code>, which requires Nx &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.<a href="#appendix-A.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.4">
-            <p id="appendix-A.3-2.4.1">Guessing: guessing v or a confirmation value contributes <code>q_ses / 2^(8 * Nv - 2)</code> and <code>q_ses / 2^(8 * Nkc - 2)</code>, which require Nv &gt;= 16 and Nkc &gt;= 16 to achieve a security level of 128.<a href="#appendix-A.3-2.4.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.4.1">Confirmation value collisions: collisions between confirmation values occur with probability <code>t^2 / 2^(8 * Nkc)</code>, which requires Nkc &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it as for the tag h in OQUAKE.<a href="#appendix-A.3-2.4.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="appendix-A.3-2.5">
-            <p id="appendix-A.3-2.5.1">Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess (<a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
+            <p id="appendix-A.3-2.5.1">Guessing: guessing v or a confirmation value contributes <code>q_ses / 2^(8 * Nv - 2)</code> and <code>q_ses / 2^(8 * Nkc - 2)</code>, which require Nv &gt;= 16 and Nkc &gt;= 16 to achieve a security level of 128.<a href="#appendix-A.3-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="appendix-A.3-2.6">
+            <p id="appendix-A.3-2.6.1">Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess (<a href="#timing-and-tempo" class="auto internal xref">Section 11.6</a>). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.<a href="#appendix-A.3-2.6.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="appendix-A.3-3">[[EDITOR'S NOTE: The proof of this bound needs to be updated for the password confirmation in this document, which derives client_confirm from the encapsulated key, and derives the KEM key pair from the seed and kem_blind.]]<a href="#appendix-A.3-3" class="pilcrow">¶</a></p>
@@ -4755,10 +4809,11 @@ obtain matching session keys if their PRS, public_context, secret_context, and k
 match. Otherwise, they obtain random keys. In exceptional cases, the protocol aborts.<a href="#appendix-B-2" class="pilcrow">¶</a></p>
 <p id="appendix-B-3">CPace derives its generator from PRS, a channel identifier (CI), and a session identifier (sid);
 CI may carry confidential information and is never sent on the wire, whereas sid is public and is
-additionally bound into the session key. Accordingly, CPace uses the secret_context as its CI and the
-public_context as its sid. CPace's sid is therefore the entire public_context, e.g.,
-<code>EncodePublicContext(sid, U, S)</code> (<a href="#public-context-encoding" class="auto internal xref">Appendix C.1</a>), rather than the session identifier
-sid itself.<a href="#appendix-B-3" class="pilcrow">¶</a></p>
+additionally bound into the session key. Accordingly, CPace uses DST || secret_context as its CI and the
+public_context as its sid. CPace's sid is therefore the entire public_context,
+<code>EncodePublicContext(sid, U, S, extra)</code> (<a href="#public-context-encoding" class="auto internal xref">Appendix C.1</a>), rather than the session identifier
+sid itself. The DST separates these CPace sessions from those of other configurations, and from uses of
+CPace outside this document, with the same PRS and public_context.<a href="#appendix-B-3" class="pilcrow">¶</a></p>
 <p id="appendix-B-4">The functions below are parameterized by a group environment G and a hash function H, both as
 specified in <span>[<a href="#CPACE" class="cite xref">CPACE</a>]</span>. From G, they use <code>G.calculate_generator</code>, <code>G.sample_scalar</code>,
 <code>G.scalar_mult</code>, and <code>G.scalar_mult_vfy</code>, the neutral element <code>G.I</code>, and the domain-separation
@@ -4777,7 +4832,7 @@ CPace.Init
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 
 Output:
@@ -4789,9 +4844,11 @@ Output:
 Parameters:
 - G, a group environment as specified in CPace
 - H, a hash function as specified in CPace
+- DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   ya = G.sample_scalar()
   Ya = G.scalar_mult(ya, g)
   return State(ya, Ya), Ya
@@ -4815,7 +4872,7 @@ CPace.Respond
 
 Input:
 - PRS, password-related string, a byte string
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
 - Ya, public point, received from the initiator
 
@@ -4834,7 +4891,8 @@ Exceptions:
 - CPaceError, raised when an invalid value was encountered in CPace
 
 def Respond(PRS, public_context, secret_context, Ya):
-  g = G.calculate_generator(H, PRS, secret_context, public_context)
+  CI = DST || secret_context
+  g = G.calculate_generator(H, PRS, CI, public_context)
   yb = G.sample_scalar()
   Yb = G.scalar_mult(yb, g)
 
@@ -4863,7 +4921,7 @@ CPace.Finish
 
 Input:
 - state, opaque state produced by CPace.Init, comprising (ya, Ya)
-- public_context, optional public context, a byte string
+- public_context, the output of EncodePublicContext, a byte string
 - Yb, public point, received from the responder
 
 Output:
@@ -4919,31 +4977,30 @@ framing.<a href="#appendix-C-3" class="pilcrow">¶</a></p>
         <h3 id="name-public-context-encoding">
 <a href="#appendix-C.1" class="section-number selfRef">C.1. </a><a href="#name-public-context-encoding" class="section-name selfRef">Public Context Encoding</a>
         </h3>
-<p id="appendix-C.1-1">The <code>EncodePublicContext</code> function (see <a href="#overview" class="auto internal xref">Section 5</a>) encodes the optional
-session identifier sid and party identifiers U and S into a single byte string,
-using four-byte, big-endian length prefixes. Each of sid, U, and S is optional and
-defaults to the empty string b"".<a href="#appendix-C.1-1" class="pilcrow">¶</a></p>
+<p id="appendix-C.1-1">The <code>EncodePublicContext</code> function (see <a href="#overview" class="auto internal xref">Section 5</a>) encodes four optional
+inputs, the session identifier sid, the party identifiers U and S, and extra
+public information extra, into a single byte string, encoding each with
+<code>lv_encode</code>. Each input defaults to None, which is encoded as <code>lv_encode(b"")</code>.<a href="#appendix-C.1-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-C.1-2">
 <pre>
 EncodePublicContext
 
 Input:
-- sid, session identifier, a byte string
-- U and S, client and server identifiers
+- sid, optional session identifier, a byte string
+- U and S, optional client and server identifiers, byte strings
+- extra, optional extra public information, a byte string
 
 Output:
 - public_context, the encoded public context, a byte string
 
-def EncodePublicContext(sid, U, S):
-  public_context =
-    int_to_bytes(len(sid), 4) || sid ||
-    int_to_bytes(len(U), 4) || U ||
-    int_to_bytes(len(S), 4) || S
+def EncodePublicContext(sid=None, U=None, S=None, extra=None):
+  public_context = lv_encode(sid) || lv_encode(U) ||
+                   lv_encode(S) || lv_encode(extra)
   return public_context
 </pre><a href="#appendix-C.1-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-C.1-3">Applications <span class="bcp14">MAY</span> include additional public information by prepending or appending
-it to the returned value.<a href="#appendix-C.1-3" class="pilcrow">¶</a></p>
+<p id="appendix-C.1-3">EncodePublicContext <span class="bcp14">MUST</span> fail if any of its inputs or its output is longer than
+65535 bytes, since the protocols encode the public_context with <code>lv_encode</code> in key derivation.<a href="#appendix-C.1-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="oquake-message-encoding">
@@ -4951,18 +5008,18 @@ it to the returned value.<a href="#appendix-C.1-3" class="pilcrow">¶</a></p>
         <h3 id="name-oquake-message-encoding">
 <a href="#appendix-C.2" class="section-number selfRef">C.2. </a><a href="#name-oquake-message-encoding" class="section-name selfRef">OQUAKE Message Encoding</a>
         </h3>
-<p id="appendix-C.2-1">The OQUAKE initiator message <code>(s, T, ⍴)</code>, produced by OQUAKE.Init and consumed by
+<p id="appendix-C.2-1">The OQUAKE initiator message <code>(s, T, rho)</code>, produced by OQUAKE.Init and consumed by
 OQUAKE.Respond (<a href="#oquake" class="auto internal xref">Section 6</a>), is encoded as:<a href="#appendix-C.2-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-C.2-2">
 <pre>
-init_msg = s || T || ⍴
+init_msg = s || T || rho
 </pre><a href="#appendix-C.2-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-C.2-3">where <code>s</code> has <code>Nr</code> bytes, <code>T</code> has <code>BUA-sKEM.Nt</code> bytes, and <code>⍴</code> has <code>N⍴</code>
+<p id="appendix-C.2-3">where <code>s</code> has <code>Nr</code> bytes, <code>T</code> has <code>BUA-sKEM.Nt</code> bytes, and <code>rho</code> has <code>Nrho</code>
 bytes. On receipt, the fields are recovered as
 <code>s = init_msg[0 : Nr]</code>,
 <code>T = init_msg[Nr : Nr + BUA-sKEM.Nt]</code>, and
-<code>⍴ = init_msg[Nr + BUA-sKEM.Nt : Nr + BUA-sKEM.Nt + N⍴]</code>.<a href="#appendix-C.2-3" class="pilcrow">¶</a></p>
+<code>rho = init_msg[Nr + BUA-sKEM.Nt : Nr + BUA-sKEM.Nt + Nrho]</code>.<a href="#appendix-C.2-3" class="pilcrow">¶</a></p>
 <p id="appendix-C.2-4">The OQUAKE responder message <code>(ct, h)</code>, produced by OQUAKE.Respond and consumed by
 OQUAKE.Finish, is encoded as:<a href="#appendix-C.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-C.2-5">
@@ -5014,19 +5071,22 @@ and <code>challenge</code> is a password confirmation challenge. On receipt,
 <p id="appendix-C.4-1">The CPaceOQUAKE initiator message <code>Ya</code>, produced by CPaceOQUAKE.Init (<a href="#CPaceOQUAKE" class="auto internal xref">Section 7</a>), is encoded as:<a href="#appendix-C.4-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-C.4-2">
 <pre>
-init_msg = lv_encode(Ya)
+init_msg = Ya
 </pre><a href="#appendix-C.4-2" class="pilcrow">¶</a>
 </div>
-<p id="appendix-C.4-3">where <code>Ya</code> is a CPace initiator message. On receipt, <code>Ya = lv_decode(init_msg)</code>.<a href="#appendix-C.4-3" class="pilcrow">¶</a></p>
+<p id="appendix-C.4-3">where <code>Ya</code> is a CPace initiator message of <code>Ny</code> bytes, the length of an encoded
+element of the CPace group G, which each configuration lists (<a href="#configurations" class="auto internal xref">Section 9</a>).
+For short-Weierstrass groups, Ya and Yb <span class="bcp14">MUST</span> use the uncompressed encoding, which
+<span>[<a href="#CPACE" class="cite xref">CPACE</a>]</span> recommends.<a href="#appendix-C.4-3" class="pilcrow">¶</a></p>
 <p id="appendix-C.4-4">The CPaceOQUAKE responder message <code>(Yb, oquake_init)</code>, produced by CPaceOQUAKE.Respond, is encoded as:<a href="#appendix-C.4-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="appendix-C.4-5">
 <pre>
-resp_msg = lv_encode(Yb) || oquake_init
+resp_msg = Yb || oquake_init
 </pre><a href="#appendix-C.4-5" class="pilcrow">¶</a>
 </div>
-<p id="appendix-C.4-6">where <code>Yb</code> is a CPace responder message and <code>oquake_init</code> is an OQUAKE initiator
-message. On receipt, <code>L = bytes_to_int(resp_msg[0..2])</code>, <code>Yb = resp_msg[2..2+L]</code>,
-and <code>oquake_init = resp_msg[2+L..]</code>.<a href="#appendix-C.4-6" class="pilcrow">¶</a></p>
+<p id="appendix-C.4-6">where <code>Yb</code> is a CPace responder message of <code>Ny</code> bytes and <code>oquake_init</code> is an
+OQUAKE initiator message. On receipt, <code>Yb = resp_msg[0 : Ny]</code> and
+<code>oquake_init = resp_msg[Ny :]</code>.<a href="#appendix-C.4-6" class="pilcrow">¶</a></p>
 <p id="appendix-C.4-7">The CPaceOQUAKE message <code>msg3</code>, produced by CPaceOQUAKE.InitiatorFinish, is an
 OQUAKE responder message, encoded as described in the OQUAKE message encoding
 above.<a href="#appendix-C.4-7" class="pilcrow">¶</a></p>
@@ -5079,7 +5139,7 @@ protocol data unit. A specification that maps these protocols onto such a transp
 can define its own framing, including carrying the fields of a single protocol message
 in more than one transport message or PDU. This is possible because no value derived
 by these protocols depends on how a message is framed: every key, confirmation value,
-and transcript hash is computed from individual named fields -- <code>Ya</code>, <code>Yb</code>, <code>s</code>, <code>T</code>, <code>⍴</code>,
+and transcript hash is computed from individual named fields -- <code>Ya</code>, <code>Yb</code>, <code>s</code>, <code>T</code>, <code>rho</code>,
 <code>ct</code>, <code>h</code>, <code>enc_c</code>, <code>k</code>, <code>client_confirm</code>, <code>server_confirm</code>, the public and secret contexts --
 and never from the concatenated message as a whole.
 Re-framing a message therefore cannot change any derived value, and does not
@@ -5145,16 +5205,16 @@ for the other configurations follow from their respective field lengths.<a href=
             <tr>
               <td class="text-left" rowspan="1" colspan="1">msg1</td>
               <td class="text-left" rowspan="1" colspan="1">CPace Ya</td>
-              <td class="text-left" rowspan="1" colspan="1">34</td>
-              <td class="text-left" rowspan="1" colspan="1">99</td>
-              <td class="text-left" rowspan="1" colspan="1">34</td>
+              <td class="text-left" rowspan="1" colspan="1">32</td>
+              <td class="text-left" rowspan="1" colspan="1">97</td>
+              <td class="text-left" rowspan="1" colspan="1">32</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">msg2</td>
-              <td class="text-left" rowspan="1" colspan="1">CPace Yb, s, T, ⍴</td>
-              <td class="text-left" rowspan="1" colspan="1">1694</td>
-              <td class="text-left" rowspan="1" colspan="1">1759</td>
-              <td class="text-left" rowspan="1" colspan="1">1303</td>
+              <td class="text-left" rowspan="1" colspan="1">CPace Yb, s, T, rho</td>
+              <td class="text-left" rowspan="1" colspan="1">1692</td>
+              <td class="text-left" rowspan="1" colspan="1">1757</td>
+              <td class="text-left" rowspan="1" colspan="1">1301</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">msg3</td>
@@ -5222,7 +5282,7 @@ The randomness used to generate these test vectors corresponds to the following 
 <p id="appendix-E-3">The intermediate values are listed by the following labels:<a href="#appendix-E-3" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-E-4.1">
-          <p id="appendix-E-4.1.1">v, seed, and pk: the values in GenVerifierMaterial and GenVerifier<a href="#appendix-E-4.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-E-4.1.1">ksf_input, v, seed, and pk: the values in GenVerifierMaterial and GenVerifier<a href="#appendix-E-4.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-E-4.2">
           <p id="appendix-E-4.2.1">cpace_ISK and cpace_th: the shared secret and transcript hash output by CPace<a href="#appendix-E-4.2.1" class="pilcrow">¶</a></p>
@@ -5489,9 +5549,10 @@ PRS: 70617373776f7264
 sid: 491ebc580e99bdb207149851a41ade6e
 U: 636c69656e74
 S: 736572766572
+extra: 6578747261
 public_context:
-00000010491ebc580e99bdb207149851a41ade6e00000006636c69656e740000
-0006736572766572
+0010491ebc580e99bdb207149851a41ade6e0006636c69656e74000673657276
+657200056578747261
 secret_context:
 
 # Randomness
@@ -5566,57 +5627,57 @@ a2f6f231f2a39385f8bc7fcebd1325a9d8bc74304ba408515277464e3aba8b9e
 
 # Messages
 init_msg:
-a971e3b8ddae1eb0c39e1592e7747db6159326a3e46f7f273b648d942b213512
-2216108337baef6930aad9367e026dfd4b8a3273e93437509b0f3711ad7ed967
-5d92f5557be07de8c94509d9c79d7dd06afc5cc3f350682f39d1a1e7903eb05d
-d0377bfd1e902b96ef13cbecb739b4675722f7151cd2b69a5a89d28c838fb32d
-2b1804618d3f55cdb9672bf0df0f6089bf45af435445b23e1d8db21ad4b8d418
-f26a4d8c47dd8fc4945406e376c49ed9c750b87c33a73ea49b5b31e8f188eb26
-c2d6fc31811b09cd54edad76a5814bddad76e9d996aacb566385a5ccb8fc31f3
-d565e3e1e0596fc5431aab51dd0f1e49ad591516ae6ffeb94bb46b54afbd4054
-aa05a8547fb37f0eb5a6c8f3908bcd969452a6bb983eca735e379011340894a1
-f68f0cac6f583da900eb7d1e749e437b60c1833d9ef622830a8e1f56dc457f13
-d10363a4b4c161d5a6663323b29d0e7163c1c128a7b0f44ce04777a1e7efc7f1
-24dadf874af3b5865442b90065cfd088b2f1a241e64607428e67e49b03558fdb
-fcee50f8bd211c52c42b85cf4f2a1d7dafaea0866a081dc663b54605b7b2404b
-e6651bc7e60ccbe8adbe051d24836b3537336dac7dee53c19c68de94eedc4b8b
-b04cab36586d5fd49425a2b44bb561eb6a434dcb2c2918dea36d636648147443
-4a9db335c9dcb71770787fe61b7df544805bf0fa04c1f7ef7dc00f9c6e882ec2
-d7bc8fd9dcab4eef2cfe808aee26c1e40e9983d48e96e3768d984ed0b115b380
-fc27ed87d2018ad76d380e722f16198bed836bbbd5b8e37f461bd2bc7002d917
-dfcd54796c1091583cfd52fb278ec19832f83e69da6dab4aa0f832289e8878c0
-1f8bea10eb4034252e9561509ca6753c0391c0141e10aff295423f1821ec8945
-9ae66932512ec2ca62b529ae6c1ce6407c58fc4442ceb3c9daf5d4c7196d98ba
-7bb837b7a100b56b744f6580095779dc52b603a72663f305dc44d9c0d804ed93
-c6b4c6e956c710511efadd15d3cacc711070dbc7bc5cb37e27491adc414919fa
-1fd6815044047b81d0b8666e0d8ab5a881c93df94e01c720cb5f9c5417557c85
-d060b01823d0e0700d052f60577bf6c4049fa9d4bf174e39d53e03e2f01b3688
-f9c64efd15ef342dcb540144768c3bf1d84738f85c300ff71751d4c3e67eebfa
-ad6b791cd761c9773140f92072c7d616333224f362705ca5df3358de52b73e29
-23d9eb0ec3aea2931714af5d2c2e983e109071db76650ae57c7c54fdc135948b
-64ab4fe452d39c0c209e2779935a4fbe03a6606698f5ffe43f5f4587745641d7
-b69ff19c471b47c8498eff06e4cba827041627febf6b334f51ca601dbbcf73e1
-e4454f597c22e594179864bf27812635785c1976a87263a8085302e56cf23e4c
-f8039d9a268dbf1da2bb0ad83639abe11611ebf780d52090501bc83d8265bc1b
-01d09c9519b5e1595bdd737000993c2d80889bcdf48e8db4346d2b9c9066e35a
-f961a2d0187628d2d7a91742ab2a7ffdee103a05a7cbb4f56e1c9f6e1fa5ca85
-6c83990eb7b7c292e7c451e7a51af020698be2df207a043afc42988179ad854e
-49276fa08185ad819a66c25ce09fdee26ce122a256807757bfcfc65781323e7d
-e90870ae6b1494f6490464173aadc5a2ea8faa0a28c5a6d51e40d2a9933137eb
-976f93960836007c8411f7236f574d1124eb7bd0d1ef33067755d75f0c9e4580
-0985d7e323cc8c6b6b71ce08f4331a9503f89e736a04f2ef32a1d8e3d99be689
-f0c0541bac974a6e9819df648c9aa5ed5a7ebc9aa193eb8fddaab2717132cff4
-f1ada463e1e81db11a0ffea7699b28205ef196e38b31a5aa4e893077beb553e2
-dc421a9430f96d210eb44e3bf2fc984b3a03f9956d69e3eec12e570786f7d70b
-36660c973c0cd5a65572caac1d7c94a2f2ca412b7fa6a2f9f87aaea9f419ca43
-f417ba062c30cd460a1e648573ad0ca6c9a2b395af968ec4da45ae34543828d1
-d383c67b62c4a762e2cc0ea204406267a94e56f7f24bb54b0db08c89c8adc0c7
-69e21e17a04b43db7ec883ce5a8655c5925104c59de1e5e20e44606c616415d9
-b951be1572c976257cdb68396391c9649179c0ea54c11b30f52d53dee165f67a
-ea5b2edbcb623c6a5788b80734edb996b751ccea98440c523834fedfce7cf444
-6164441d6c9d9b35ee162dc5140728b62c02d750e96f9e6be87f10d42ccdc7f6
-6419642fc2c0418c5724a8a2d713f07aec9f410d6e15f745f0859af4d727b4ef
-b9a41ce07392c30e104e6f4e80ab24f5fac60aa8bbef8b6c2fbffa8fbead62eb
+50498381e06ca731b7e99f86e3c05565598e61a4e78b8b10a328612651fe3e47
+e24586ec6c38d6500f0efd8bc45bca91f85f4736e717348cbd2b98a007a5834d
+5ad27315c6a1967908a8eb7b7a1511c166c184543c59ae6a9f40ddf08b06b85a
+ac8e9f6f77300a90e04fa58a99f88e708ccfb74cbb93a85c45de44c20a8bb3a9
+c70b6a42410772f81ee7968d480b80bcce91844942d716fa0bdf87df74fd679e
+97f324aa87f59e877644f7682541612a932a5f2e42a9d2f722922cf0d8827c03
+65648d6592a934f17ee30d3eb0a0dd51eca4b75693dd9fa6f9fd692f005b27b1
+1d7ee53939d89202b85894d3ca869259fe7cc71989746b88391c4e3d24c26079
+17765b83e73dadeee66161799b7c424c10d7c91e76bb5fb04f6ad63498868fbb
+b6de81a8189ae951e56aeaaa9631594d9d5dafbf8aeaaca0d4925de41be766ba
+0e9bd5364cb63d11ca9d871f384cfe43a9cb24ae0e5918b9deddce1415975d3d
+278ecf5ea47b750ab1d942cc647e30c215413666f8a7564ac59643ae1388133c
+d4629b9fc02d5f5db71bf285adb2b41b8029b822bcf3a7df5a32775d2a57de2c
+4fcc91db3185d7c1387830ba7eea6ac7bf8e198434f31a93835274532b0eb21c
+17f23c0eef4d8e8b2b17dbdad3d5d00f948e248fc2791be69741d63adf0c015a
+8a9b0bbc69c764cc5c5833ab43fe9d4b92c24137bfce229ea11cb27ab02b7d1e
+13cef0ccc25623e9da8e9a983d9210832bab13c3413d716f6e646ac58b38291f
+b41630dda51ce220011f5ed6c2441f0e408a4a9aadbf65a2d4b7c45693b88177
+15f6e42af486fb00810e0e523fc484d913bd9a519e0f42f1645ecd92af4d6f68
+b05d12349debbf7b4ec6d63a5d2c8f500068a258b08b2097da5b2ca3f3911b0e
+69b27066263e8c70807e041e465753390f1d5492a3cfa01883fff6e775ba6b21
+7a07c907e5d0e8a240b5aa4511432cd2056d1bee7e25288feea88058e20afe29
+db9e45f6238f5a8be04b27f5c4e39490631ebc626981dd54f2696a3ce557dc1b
+b5108277d1b96cf5006b64df6b0d479f1aceef35db2adf5f9f48ec3890094b74
+14699d89713cb6b0f672af6caf6143b64859db4dd9c12016d751944e34deb2ff
+cfdc99fcf02bf2fb2f5f4b3bc7cbd9a4c7ff8b2fdad7e1f5e69956fdf3688239
+6df8f4433d452ce50c6ec78479a830364142017c6d0daae92caf0d72a4adfe20
+9ecc27787034572748702a6d9a87a28a3efee79d89ee5c11d07f64381ee0d451
+d7a385a740d7978979adced57aca40246fc5797d8657814081c0cf7303becc03
+e5cc0385c82b4e165672ea7e034f0260970e2728f9b7bb59ba53f3bb439083bb
+cc89eb95f83c0acbf78f7a008ebbac823deff0f8e92803290c108e8cd9c9c9b0
+f690e5afd74220f4baf4dce52e2d5bd7fb21d3aa10949f50b59019cc25f5828a
+b2039cc6805a783e6f3c43d97bb41b06395f012e6c71e85a5d263b06402566db
+9d918347ccbb69870d936123d8e79f9aca8ffe48c4578dc00e2e5b26dc19bc51
+2fc3f869311b1afed132cdeed43b06e533c50920850f3b8ea6eb24836f525dce
+3175fd12afe0ab119b4ec33735ad4addace7cc88cad555c23c18714941208866
+270b38b7b609f53cabb5f00a762a1613cbfb5cd7e3885fbb56991740323daaf3
+163dc69c1c2a922bada4faea09e207d191987d77a498e4ea5d6416dd22c2b4c3
+0906f6cb983725e21185d4895ed65533f45bac8a1c694d7ef1f3b5ac65657f93
+a6614a3ea749ddb3730adb5cdfb7ad0758e3a4b95f57086c452b0dabd6ac1023
+c06aacfaf118f8e7e5dadc27ac3e0d5390da272b63297fce0d9ef537a4a92418
+5e4e88408797f7460e2c6fa6a72ef5a6e1fc0fd0dcc9344fdb3d21156a7a38cf
+1b5dd37d2d75fc489b9449737c74aeaf991aa210dd5bbd35184e0e40db194f93
+c58899fce033edbd5a4e8728ca0a3b28090fa1609810ae73c03f8e2226ec1772
+c0808863821c21900f3e297fcc19ae8d3828f6c24d08f11c922764b916a8bdf8
+863d10a78aa5586a1dcc7b4db9e1fd4475ec4b01aadbe26a801c6646f161c36a
+ec1d67bf2dae9c019d7464d80ca54e532b7b43e11872dd54d3eac8b3a2779e76
+008f959ff8a25db130d84c5746e9a10becb4938044ad97421776604b2fc6c2a2
+58b9764ac6a2bc7f296981eb59b7e5296846ab06f9f5c3b3011194e18b9f5ebe
+f7cfa85e0ca3d7896fdcd473e1f4a89a28ec42c79e256101e7e1ee1c0e2eedfc
+34aa7ab3cd9fdc90e5c82059f5a5dec6ee19522778705b33d46c5858bead62eb
 56f6506016c1165047d72bf64cf87486a91ae7fdc98ada12d1c5263d
 resp_msg:
 77c08f8ef0ea2bd0c3b866e6c9b127f51925a6fcde0140c84629c1f96380bdd9
@@ -5668,11 +5729,11 @@ d7925e5aa370c6730760575ff915e4b856d59cad406e8ae076f2f280a2ce5329
 2da29cd92e5d77ba0a9c856b4e70bb85e8cb56da18c707fc2a2e96db75acc9f5
 a59c08110b277e114446a53d28a3484ef6359e38fbebb12ceaf0f354c6ba7822
 a596651f86ab55a1f2acdeda8ee46f9e2734a80c2633b88a72cf89355afa3f35
-f9e12992bf21c94a0152076288dc78a74f1c5c8401319399daa078d7df1132c8
+978b0c6b82ad59c6607cdef27d81cdc78e4fee578a6412507a10219da10eb290
 
 # Outputs
-key: 5dd4c8b1a0d75e7e1630909c3631a42581da38eef299a91f882a3daff51eda6f
-th: 3561ba81783f339f83a687d470dcbc7cdd6912d13c463b349a6617b98a282add
+key: b71c613671b6f7d26547d0a904a319450475e7e105219fdca0efc6f1fa6c6ec6
+th: bf2aa86f6b958fdd4dee1a19a7ac3b3dcdbf4c4ca0f46e23405cef1861600038
 </pre><a href="#appendix-E.2-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -5693,9 +5754,10 @@ e795a40feaffe55c21b8406d81a58c6b93abc1c748e0f1d00288279ddfaf3e05
 U: 636c69656e74
 S: 736572766572
 sid: 58ab9b8b68c5235ef34d55ed9360bef5
+extra: 6578747261
 public_context:
-0000001058ab9b8b68c5235ef34d55ed9360bef500000006636c69656e740000
-0006736572766572
+001058ab9b8b68c5235ef34d55ed9360bef50006636c69656e74000673657276
+657200056578747261
 secret_context:
 
 # Randomness
@@ -5718,60 +5780,62 @@ kem_encaps_m:
 7ce9143437820b9bafd22810916aaac611a04c9e99886fccc07392bbae6cd15c
 
 # Intermediate values
-v: 34f9688e2af8846d2a5cf8bf6817339e18216363ad9db156e537d72428d2777e
+ksf_input:
+a6df3b22d763e4110d46546d7a0d7b039a29a3531be4284e21aa08474f9e5230
+v: 3619dc5d331690901c5f047144a4079c0d5c42c62745d21954f34b1529b5a3a2
 seed:
-e672f5bf8747b29e9d7cb029ef5d89014c75f2b38f94d628e1bcbc2eb608c4ef
-e8619363763e488ed159ce6f9ec27566be8d4b6ce6e58b0c4452145c3859533f
+594ce0ce232854e16eb64f9e2d00a8f59646e1f4e7434b6cbf5278d96b13277a
+1d3364b4f2aa1b452b6c34092cf2b952c7e4fa56a77800b2982f991770fac26f
 pk:
-45ba13c0869261c1b1b4b252d2e81f612aca9469840f25cad12140346748796a
-1757a37118a733b2b57e1d304eaa104cce1c63a98286787519cc97628348219e
-a86fd2ca6d8cd9145dab0e16ec98a815743f0b7a0193a9325244a70659fef525
-10931bccc01b73a68938559431bb55b6ba752cc5a002f880d065420697c83f37
-2c83d4299626478d115c92f3397dc647d4e505e4f03a7a77439e9790ddca638d
-4cc18c5a22157020894a733db9c9616aaf1ff767c0e228b201578a9593c60803
-759c23fcfa6844c133fbf58f97c9ce42f7935144beebc453888c7e63874e729a
-ac84b76211908b91c28eac646a9ee028643027a8012c9cc38b573376f26616dc
-e45698d758c778a0e605a5db1b90c778b630a7c1805a2b47b4873c132ad00169
-21b0c569d99745e0b704a072699159df267d06c2b754910750a42a77ea2e1c0c
-836ac595f67100030b2f292950ebe924b3a0818e11b9a2353150b0a1b634c0b2
-5422f2d8845ca724aee63638c56e3e82a2faf017fa49a461622f3d6a0b7f6a08
-66e3637df4791a5807a0f6bfbdb28610d7ce40b3c3ae561eddb07f1318b7d0b2
-ae368206ae424750107461e65944276284b494af30700e55bc520331e73583e5
-230c765c741557b51ab3bb351752743567584948b149abc3712cf1329759807d
-56f72b9fb2bb45933e5586497681bdb5cc05fb9392c706be1a021ef7422f4097
-83de577bc1c666eb02c7ea409daca10fd606795dac9cd685132d4354b85cae2c
-9a9341aa950a5369cab41ef82715703640bbb19329814eb14a647d918b228a4b
-3e42222009135a38228f97adf440c978b4143bc8cc95386914371c5797ad53a0
-66ab2581cfb539f712af87a055d4630c644cac5e769aad17af409741d73c7d50
-a39cd602309bd66a7d58ce639239ad84366cc77d8819a154fa6d92e4c2d771af
-3d233aad457bd559b7d430b74eaa794e432dd2d217e131cdd598c1c416c82840
-8261629093685a35abb08935bec9242788a9caaf4b5b9b47910c9c067377563f
-a7b7fd60a1115b45cf98aa6f38c732f281f727740f172e14800d4ed4a706b40a
-484988c3c231870b1e81ecbb33e0adb3846393712547c178930981c4a4840cbc
-3baa12aad6ec0f3b4a2610738aba98a643b815774cb40e489dc711618c0560d7
-728a33f31e052c7b9db45f57d0899456201bd43092c21310397bfae9bedab26b
-88320952cc5a8a3591af4a735d715ff0d284adf06d46140fb621bfb95449d492
-1e1ae60ee9e198e0fcbaa2698010db7bbb9c8d039cac4eb307b92b57e93055d0
-d1c72a08b7aa48984870afe7aaabdf1a879ab59519a03bfa19238acb7fadf920
-2c53ba79dcb1e5950f938b42d7084c1139be8cd9b72004a82b290e4eb84cfd29
-0e1e2c78c4d01af88c3855861b16d9714417a6af7a19fa0680700341ea26a134
-72484b0595bbf7ab43a3ae0d2cc7e39c4a9341b119aa33e5db36767a2a7462bd
-ebf32be7c47791e9743b22ccd10c7b09e679ad559a87c2ada4ac46bddc222ad4
-cf0c326e5d255693f39f4f334a6767301b70793958210f3117ed559eab23780e
-db18069736b316adfebc6ee636ad6d43554ea078a0156ed5ca8cc0dc7cc2c7ca
-ea880e9f4460a663710e74cc07ea39ff48b5343bb9fb27cc23ca5573832ba981
-59e9971c485a38fb44ccd4c03a4d5892073a62e1f0320c904583533e28d37618
-bb327ffc54e0742485aab6820511e9162b9de394214747f6a60cbfe8683c6929
-c0f9ca6eb91da63b6878f5703bc22ab79a2b80b90ad1478809d55156c685cf44
-109c1402737482c1faa394bc9d99b7ad711b9e6ae7022140284083cef0a511d4
-2a912132541f95cf814a652978bf49c868bbc34b61539965b4bfae717f90798b
-21f09f8318292b66841e7a70d485bad5140c39014ab626ce8a1570a7d4442028
-00c1f5254cd1222bc70944bc7a2f37abc50cc9e0994d0f3b8a0a08a091c72e36
-c092641ac9019136d3cca554687a89e45de7e70bf5305f3be13933018bbd919d
-2ed84a6bc508b1e384602228048ba57f515ff25201d5b284519613764b0e1a93
-ce00501ee1740e1b2617c521658d9a2dae604797f04afe97570e3b6222355654
-7576932048fe6a4e3d09cc6358c6e51b6d7e7a839ceb59aec51e4c8578dae34f
-7d7b46e96133ca1b8bdcaf8b8e205c5ccd6f75af99e66e833f6a1cb5895a88de
+1d73adeff060b066bbd5cbbdbf7939d36255e043bf6289690c686900672d72a4
+0dc96b1c43c833910945f59790b277762576980b50a3b96a7ca295beabca0ed4
+a1c49cc68cd0c5b3d8e2a0eb0687fb609086c031a3947021bc8996669b7b5b69
+980b08d41b62486807d181155e96499ff705be567164d63e5e9a6dedc505c7e4
+9d30da1b0af269e290cbc25365a21336c4e58cff88c73e5780b7362f585b4a17
+d669d00a0efc8cbf16951e0afb318d73a8051b38d136733344681fccc3fb818d
+e0fa5a8b6b210c490c5378b8d869c7cae5483c29245448b46c79639822896233
+b0eddb5e10e9777688bac1e2b7f0d66fb2c1299785bc80214bbfdcb858e9b21d
+3bb5ede624354b3b41559c93e29884ea25cf1890075738c46982feda6735d583
+06f7b49a542a0f52cf79f7b69bf86cd7a351c3c8842df29868b386fea0626192
+262ef78008c22ec72877aaa289e7578a37c928cf5396cee21c05285aa16428b3
+ba4c8ad24520068f1b31b398198b09030bd4f4309d446ed4766ff9b99782e3be
+41b4557a85c9c87a962c043d2352474630b859026db625bc93801fea9b5dd9c1
+3c6ee02f41a7519e63a1201acb9ea89e74f080df84856366264c0ba25c915b79
+5c8758921c3ee183a7920561d567f1c2a105736a6596ae1523b2f36477362258
+0ed9b19d516c6db6a3080461a76c7dcc3c4c473b3bbfaa8e4b893ea4523bffd7
+4b50eb578bd14c71492dab0392c7d6292ff17010447d890c5348c7be01d94da7
+7c41f636064972b27d52243081b438db825bd39e2124269203455da5bf755631
+038973ee05093822ce761512cce621c3948723a1acbe962599c0303cc083abb7
+8881565d7d52b930408347263efeb1b08fe9a9521066931a5050806c15d024e6
+d03c7dd218c59073dc93433450845ee6b770860bd9e471e30b4413bc93c63ca2
+38ba923b56aee4316a4176359712222100bea19837c267927bb09ad4e34f2c88
+8425707be876cd53120f5477550159694bfb89f8d98df2cc3db6239e67e16525
+f2ab72a7896d9bb56a539cd832913c472c140a061e6503f4b83a79059872dc96
+d85039629cca94d66924d767da49be3362399427570b7b2c6892bcbf949d2a1a
+46648aba811409372b00fe3436035027a0e704a869b6faa94496fb57384090d5
+e19e75334249b7a573b0a2473234217b4039a95ba4fc62e490595b260d712a43
+ab53bc47904246d7acbd464ac65c82e5bb47d244749e8172f386a49c459fef2b
+0dd4aa4bf00750bb623329c50b7c2807e6614b398544f1e75be490860973c4ce
+7504b8108796e4776689cc42ac49c3796f52cc1e9f0405d5fc7cf07aaee07302
+b1f981f6dc89d4da2f7932cfb452859189556f331d537b1c335290c0b46ac276
+cac3891c39f460abb9536cc891f9dbc9a12c3cb7fac770a4012ee913e7f2a7bc
+0171a5f00837d7b88d7b11a8cbcb0a35c423304c5ef1880f83ba3f9332795748
+518a317e615bab820dfa2826a796c6064b0a408a9a2679afead7735f034b3007
+9d770c90772b6473e525fa68106a44c0b3f534f7752584a8581455456b41280a
+67606417be03b944282682bad633760564d227ad09c3557f672fca96744cd7a3
+6a74b2d9d0cc4e21a8cca6bd5ff883e3d00197b96a7fd71dfa6696a2c8cb7ad4
+0a2fd30245b30902f77ad8fcce6941063d935764b7c3b1c629adc10c3d9739c2
+81b8ba98826cf56634b1ceaf07668fe850ace283f7c264808b741caabc73470b
+c1fcc0443c24913c64044b5b7d75184ea5989a92858aa89986f7c30d25551293
+50ab619ce03c3176ebc7e5d78859f17c2e7c39e65ba13c277517860a2b523983
+18628a18964a82051880acb7ac8c89f780b08a5af0917c2bf831394c5406e598
+c5663caf976f18e272585439d9e64fa084b261d36524570a22519eacf1367014
+4e499427a684b0b71c007f437a8c893f6a9b4fc4126615633b9fe9a6bab92da2
+61380ff0c9578273a07931a06714be5b47e61669747142bc784f2f8b0533180e
+aeda0bf961c2b661bbced0b318a21adbc780be74a4082c42ab260e0f2839bf37
+ab025745ab91493d9298d24a93f2c7c32033604c5baaa8ca138fc3277bca2847
+87816cd36f079c557cb3637ee4281e18bd53e82ce46cb985d6162a653c0b7a0d
+d32948c1ecb676c4a97f15993a31e52546a2de563e4ea1f38ccced2638b814f8
 oquake_upk:
 042df9b07f7bef5ee81622432f6bea45aaebf970008f2b2cde8b8796df263c24
 f147563e775bf54cce74a09469e8222dd2577cc2d4edee61d365c50d28885261
@@ -5826,119 +5890,119 @@ c9ba104fa665ccae6fc281c3825f3a39c4b95edf8cba1edab4af4ffb459b8821
 oquake_k:
 5fed48cf64ca626f7fd0924b1114b7f688fc713843e0de5d93707eb5fe4e946b
 oquake_key:
-4f3921415c3969527a7b0fbf83c6efbba1bb95f3dae3c3fa0731611b7bd1b662
+eb971c490f12531303be967a05306e048e48d6529f42514a904a2ce04ea93b41
 oquake_th:
-917ff7bd48083b1909f3a5544e31d65e486390a640f2e0e0df4153a133563291
+4ca18067c1cc51408fef8aba960477e3f1c8b81dad91d5a3ebf96b0d083ef41b
 pc_k:
-8d8e3be25ac114ca6d25bcd063de31be569e0d1b581152eee49000aa639a48ac
+16bc5a35bea490fdf482aa26f66104a373d1b22b6b0371ff4b1cd8ba30f64f0c
 
 # Messages
 reg_msg:
 e795a40feaffe55c21b8406d81a58c6b93abc1c748e0f1d00288279ddfaf3e05
-34f9688e2af8846d2a5cf8bf6817339e18216363ad9db156e537d72428d2777e
-45ba13c0869261c1b1b4b252d2e81f612aca9469840f25cad12140346748796a
-1757a37118a733b2b57e1d304eaa104cce1c63a98286787519cc97628348219e
-a86fd2ca6d8cd9145dab0e16ec98a815743f0b7a0193a9325244a70659fef525
-10931bccc01b73a68938559431bb55b6ba752cc5a002f880d065420697c83f37
-2c83d4299626478d115c92f3397dc647d4e505e4f03a7a77439e9790ddca638d
-4cc18c5a22157020894a733db9c9616aaf1ff767c0e228b201578a9593c60803
-759c23fcfa6844c133fbf58f97c9ce42f7935144beebc453888c7e63874e729a
-ac84b76211908b91c28eac646a9ee028643027a8012c9cc38b573376f26616dc
-e45698d758c778a0e605a5db1b90c778b630a7c1805a2b47b4873c132ad00169
-21b0c569d99745e0b704a072699159df267d06c2b754910750a42a77ea2e1c0c
-836ac595f67100030b2f292950ebe924b3a0818e11b9a2353150b0a1b634c0b2
-5422f2d8845ca724aee63638c56e3e82a2faf017fa49a461622f3d6a0b7f6a08
-66e3637df4791a5807a0f6bfbdb28610d7ce40b3c3ae561eddb07f1318b7d0b2
-ae368206ae424750107461e65944276284b494af30700e55bc520331e73583e5
-230c765c741557b51ab3bb351752743567584948b149abc3712cf1329759807d
-56f72b9fb2bb45933e5586497681bdb5cc05fb9392c706be1a021ef7422f4097
-83de577bc1c666eb02c7ea409daca10fd606795dac9cd685132d4354b85cae2c
-9a9341aa950a5369cab41ef82715703640bbb19329814eb14a647d918b228a4b
-3e42222009135a38228f97adf440c978b4143bc8cc95386914371c5797ad53a0
-66ab2581cfb539f712af87a055d4630c644cac5e769aad17af409741d73c7d50
-a39cd602309bd66a7d58ce639239ad84366cc77d8819a154fa6d92e4c2d771af
-3d233aad457bd559b7d430b74eaa794e432dd2d217e131cdd598c1c416c82840
-8261629093685a35abb08935bec9242788a9caaf4b5b9b47910c9c067377563f
-a7b7fd60a1115b45cf98aa6f38c732f281f727740f172e14800d4ed4a706b40a
-484988c3c231870b1e81ecbb33e0adb3846393712547c178930981c4a4840cbc
-3baa12aad6ec0f3b4a2610738aba98a643b815774cb40e489dc711618c0560d7
-728a33f31e052c7b9db45f57d0899456201bd43092c21310397bfae9bedab26b
-88320952cc5a8a3591af4a735d715ff0d284adf06d46140fb621bfb95449d492
-1e1ae60ee9e198e0fcbaa2698010db7bbb9c8d039cac4eb307b92b57e93055d0
-d1c72a08b7aa48984870afe7aaabdf1a879ab59519a03bfa19238acb7fadf920
-2c53ba79dcb1e5950f938b42d7084c1139be8cd9b72004a82b290e4eb84cfd29
-0e1e2c78c4d01af88c3855861b16d9714417a6af7a19fa0680700341ea26a134
-72484b0595bbf7ab43a3ae0d2cc7e39c4a9341b119aa33e5db36767a2a7462bd
-ebf32be7c47791e9743b22ccd10c7b09e679ad559a87c2ada4ac46bddc222ad4
-cf0c326e5d255693f39f4f334a6767301b70793958210f3117ed559eab23780e
-db18069736b316adfebc6ee636ad6d43554ea078a0156ed5ca8cc0dc7cc2c7ca
-ea880e9f4460a663710e74cc07ea39ff48b5343bb9fb27cc23ca5573832ba981
-59e9971c485a38fb44ccd4c03a4d5892073a62e1f0320c904583533e28d37618
-bb327ffc54e0742485aab6820511e9162b9de394214747f6a60cbfe8683c6929
-c0f9ca6eb91da63b6878f5703bc22ab79a2b80b90ad1478809d55156c685cf44
-109c1402737482c1faa394bc9d99b7ad711b9e6ae7022140284083cef0a511d4
-2a912132541f95cf814a652978bf49c868bbc34b61539965b4bfae717f90798b
-21f09f8318292b66841e7a70d485bad5140c39014ab626ce8a1570a7d4442028
-00c1f5254cd1222bc70944bc7a2f37abc50cc9e0994d0f3b8a0a08a091c72e36
-c092641ac9019136d3cca554687a89e45de7e70bf5305f3be13933018bbd919d
-2ed84a6bc508b1e384602228048ba57f515ff25201d5b284519613764b0e1a93
-ce00501ee1740e1b2617c521658d9a2dae604797f04afe97570e3b6222355654
-7576932048fe6a4e3d09cc6358c6e51b6d7e7a839ceb59aec51e4c8578dae34f
-7d7b46e96133ca1b8bdcaf8b8e205c5ccd6f75af99e66e833f6a1cb5895a88de
+3619dc5d331690901c5f047144a4079c0d5c42c62745d21954f34b1529b5a3a2
+1d73adeff060b066bbd5cbbdbf7939d36255e043bf6289690c686900672d72a4
+0dc96b1c43c833910945f59790b277762576980b50a3b96a7ca295beabca0ed4
+a1c49cc68cd0c5b3d8e2a0eb0687fb609086c031a3947021bc8996669b7b5b69
+980b08d41b62486807d181155e96499ff705be567164d63e5e9a6dedc505c7e4
+9d30da1b0af269e290cbc25365a21336c4e58cff88c73e5780b7362f585b4a17
+d669d00a0efc8cbf16951e0afb318d73a8051b38d136733344681fccc3fb818d
+e0fa5a8b6b210c490c5378b8d869c7cae5483c29245448b46c79639822896233
+b0eddb5e10e9777688bac1e2b7f0d66fb2c1299785bc80214bbfdcb858e9b21d
+3bb5ede624354b3b41559c93e29884ea25cf1890075738c46982feda6735d583
+06f7b49a542a0f52cf79f7b69bf86cd7a351c3c8842df29868b386fea0626192
+262ef78008c22ec72877aaa289e7578a37c928cf5396cee21c05285aa16428b3
+ba4c8ad24520068f1b31b398198b09030bd4f4309d446ed4766ff9b99782e3be
+41b4557a85c9c87a962c043d2352474630b859026db625bc93801fea9b5dd9c1
+3c6ee02f41a7519e63a1201acb9ea89e74f080df84856366264c0ba25c915b79
+5c8758921c3ee183a7920561d567f1c2a105736a6596ae1523b2f36477362258
+0ed9b19d516c6db6a3080461a76c7dcc3c4c473b3bbfaa8e4b893ea4523bffd7
+4b50eb578bd14c71492dab0392c7d6292ff17010447d890c5348c7be01d94da7
+7c41f636064972b27d52243081b438db825bd39e2124269203455da5bf755631
+038973ee05093822ce761512cce621c3948723a1acbe962599c0303cc083abb7
+8881565d7d52b930408347263efeb1b08fe9a9521066931a5050806c15d024e6
+d03c7dd218c59073dc93433450845ee6b770860bd9e471e30b4413bc93c63ca2
+38ba923b56aee4316a4176359712222100bea19837c267927bb09ad4e34f2c88
+8425707be876cd53120f5477550159694bfb89f8d98df2cc3db6239e67e16525
+f2ab72a7896d9bb56a539cd832913c472c140a061e6503f4b83a79059872dc96
+d85039629cca94d66924d767da49be3362399427570b7b2c6892bcbf949d2a1a
+46648aba811409372b00fe3436035027a0e704a869b6faa94496fb57384090d5
+e19e75334249b7a573b0a2473234217b4039a95ba4fc62e490595b260d712a43
+ab53bc47904246d7acbd464ac65c82e5bb47d244749e8172f386a49c459fef2b
+0dd4aa4bf00750bb623329c50b7c2807e6614b398544f1e75be490860973c4ce
+7504b8108796e4776689cc42ac49c3796f52cc1e9f0405d5fc7cf07aaee07302
+b1f981f6dc89d4da2f7932cfb452859189556f331d537b1c335290c0b46ac276
+cac3891c39f460abb9536cc891f9dbc9a12c3cb7fac770a4012ee913e7f2a7bc
+0171a5f00837d7b88d7b11a8cbcb0a35c423304c5ef1880f83ba3f9332795748
+518a317e615bab820dfa2826a796c6064b0a408a9a2679afead7735f034b3007
+9d770c90772b6473e525fa68106a44c0b3f534f7752584a8581455456b41280a
+67606417be03b944282682bad633760564d227ad09c3557f672fca96744cd7a3
+6a74b2d9d0cc4e21a8cca6bd5ff883e3d00197b96a7fd71dfa6696a2c8cb7ad4
+0a2fd30245b30902f77ad8fcce6941063d935764b7c3b1c629adc10c3d9739c2
+81b8ba98826cf56634b1ceaf07668fe850ace283f7c264808b741caabc73470b
+c1fcc0443c24913c64044b5b7d75184ea5989a92858aa89986f7c30d25551293
+50ab619ce03c3176ebc7e5d78859f17c2e7c39e65ba13c277517860a2b523983
+18628a18964a82051880acb7ac8c89f780b08a5af0917c2bf831394c5406e598
+c5663caf976f18e272585439d9e64fa084b261d36524570a22519eacf1367014
+4e499427a684b0b71c007f437a8c893f6a9b4fc4126615633b9fe9a6bab92da2
+61380ff0c9578273a07931a06714be5b47e61669747142bc784f2f8b0533180e
+aeda0bf961c2b661bbced0b318a21adbc780be74a4082c42ab260e0f2839bf37
+ab025745ab91493d9298d24a93f2c7c32033604c5baaa8ca138fc3277bca2847
+87816cd36f079c557cb3637ee4281e18bd53e82ce46cb985d6162a653c0b7a0d
+d32948c1ecb676c4a97f15993a31e52546a2de563e4ea1f38ccced2638b814f8
 8b48a9bdea8c06e6ec7a3a1a556c0986261c17c5b504593119fc572a395589b3
 0006636c69656e740006736572766572
 msg1:
-6c3606a8141ed76fe371280ec20035dd2248ff4db35c9750e68a8560fb623edf
-b88079e379ea6fe65ca07a374b2b658c70e00c63730042391b36a1b375213a08
-a0e29b203bb309b63706eccd6e7489b7f8120c2b2e0d319c9077369c7716d5be
-6192f90483dc91f4725aedcf64e8e24e372777d4f9829d8ee5bac6a95c45d156
-7c1838d398edfcbf979a2123c3dc1712f240c6bf75e649dcb7577992e7559a18
-6713a24ea00091e2e5c784113f76a68a25f27c2c8330c9bb8cbb69ac7a7be87b
-f528d5b0760f16fd439285cff2029a4f7a6cba635e7a594b462e657d26847fb6
-95f5159e247fcddca5d2a3fc71afd10ee8191f1f21f08c19539365ce5c4b6342
-e385ac1db6cc8f180ec0b84a48ebc6ed0d0036a049180c6ed4899caf454f05ee
-6d5ad5ed5b2f8c0486841ed426bba7449893aaabcc926dc8590dad1304a970ec
-5ff5ace31ff043d774c5539984dfbe3a15c89655937ad5aadcd68e6f3960f856
-6b14737557f00e1568a645162d4999fec658cff9029ffc3e8950d3200456db56
-7528cad92e05a473e451c6080942ecd458900c780c44bc170c00d1efaf536d83
-4e417efd19fdcd2ab4d0842b29a94040b16d309eb96922fdfff8db911133189f
-1db3d43478a37c7c25881611e23d3d76803f4c00a20340d25dbd63209b72f24b
-b16e0ed207916fa1e13138935f0b6e13e551c91fd740a78d230289b48aa3714d
-c76eb9705d01d9ad9f543642723e5509fde1e2b692eee2c56bcdcc81fe89938a
-75b6c6d67cbf384b13a56e334e2c90517ddc29918578bc0ea57ee5e50b8f7efe
-d609f85dca77aa5282d7d5a15e737f52a519387010c5cf72919be008717aab04
-41cbbb67d8de372f232ad5207716de911547a4ab2670931f58c7e06dcb7e718d
-597826babca2aa52c6b261718b59bdd0920a2b96f902eeb668b4b053c1a78cfd
-2453a8d3822f319e0d84d34970501a18157b437d263966be85a9b57c2b050ef2
-71281ca4cb0d1d3ae02be94c71d148b87c88f8045af42e3c287e21c0a9c9cde4
-024d454a9ccd364fa8e262d8fb651eeb88cbb2e652ba720f9f057b9f1920b48d
-0d3f81b06e7cd0ad7a4a07bf2de092500fd613ebacdb9ca254fe4dd073c1d9bb
-7d64d61f6d867f08ab7d3927ec1aeee7ba72a422a07f38784ee045b3421371e9
-b261148af413f3abde153abbdc5eab01c73d2526426b8aadde683d8fbac5973f
-168c114b11adaf6f84e1ad5834777c21d1528ffcf377c66f2501bfb5f23d558e
-0072bc5a89c733de7b6a4e3d609f0a1751da586685c634752f708f23a6e1142a
-bf7b36c4a6dfdc77a6f4066781aee977c791a98b066a0a3e08d84c6183e674eb
-68cfcbf11c7804e8317a500ce3fba676254fcad4141fecfa5f7ab53765d90ba2
-1a65f796b0811c02f5aec42d158abd4936e590a421aa9c90a14711906caa416d
-04d79d47733b6cab82a56d013fb4154bb8df615b9898e7cd231221d8de812f24
-f7e7d2a3867cb87f35c51f1587f408276f082665b01daeae72eb37e72d048035
-491922309cda84884f77ff294f7df89be2af326844aad79efc98384274f6b00a
-e0f9c5e5c11b7b6ad00bf7327814671d6eee990b03bd970cf2a7977d95922b40
-35a1ae8016a50d48202188bce7333fa2c5b1d9e591c91864e6db28e2263d6cc6
-8f9d3c16735ea1228e3d67d9380bcd3c7e914fb156c809dfce2bb3376e12a046
-fc2f0766db08c560cb8fd65406202ffea2e138d6d52b8b40a42497f38265148a
-b3b9b977c4b24c6cb52724a2e31e1df052c945724117d02acbcd61b7f4181659
-09b5c1f6d7dcfa2c9e69eba54b04b6a8b6750ddfd4e657351dace716c09371dc
-659b2f188ff91c07ec6d73c6f0b3ec4c83ad94cdef736811d069fa611068c72e
-7f909c4094bfe16e2d960e2a1f9ea31b886501f17c7203b955df6c8406fdc718
-ae2515691d1dfac384f09514185fbc473ae4601cc638f92b55b2c2dce258e1b3
-99a58b7382fdd4891e98bd62fe2aa34fa2e65cae070554a1708373f621b13588
-495c03a3ae0ae54eba53d864595740b6ac3b770e131ca5d1c57f9c96de489514
-0e431ae462d56262123826b3e16243f9f8962270d89081ba774bc3b4e847e747
-fe09969b737b81a98ba70658e83b271caa31304600fa27ec2fc6e66416206862
-512c9769acb57008ad3ea0a12d679790a08f9804ca21ba17cd19f003b7971cae
-d336ef7ea05a8a0de8955f2e152b2aa17a1c186f8ae6a3719ad9bf606313943a
-7a3cbe84337cf5208fda181a17cda57d4c876ec96dfafa31fd3df9f0aef63e8b
+5cd5cdb794b09bcfeb33fa87b3b1fa8682d01178b9fd8631285087a025f89372
+c19fb9bb803b231053635033a6363c63273cbc1d1df08ecd84789432ea4248d8
+6d6d2c06d91127112144bc6177101c57e733b3580f82e352364ecabf3b39f511
+c877ae3d4688c33efcd27163e40ed84983de75679bf4906cd66c0231076deba8
+b038b9d5642e8633eba376c05b15365aa684655a6706917bc79321d7f4e8fba2
+cc3c64b778ad2c9982c4c6fa154c8add35687c1f90b1e7a106fb525e531bffd2
+9c75d2c1921c72ad57cb92dd8d435a8ace43d3e7d95a3355b1899b7d03de4bfb
+8f5e0120ab1e393cdba6717f4f76bc4fa101f2adceefe1aab241306f33495621
+ffb42ecfe1ae278a16a804f5fc84b842f8fa82156d71d2f49bf9c973343bd284
+90075ae90cb3fa020c5a321e0a66bf2d9bb5c160e9a80ca2a24110629ecc4d50
+0b0d0d54acb9a8594d84525bc10c34232b357385a5e49d8d20ee18782807be31
+f321d3dc5e02314317cdf3fe5c70cc7df0ce53cf439a31bfb06aeda464444064
+9a54addcd765ab48aa1e8b43f0c9c4fa2944da98e89f737ffb38eb801425f072
+eeb936a09c169378179902b620b485f0ba844f811cd43e04109e0a14f78b8e2c
+0f5156b0345694ce6146d487c012257caa5481f3a44452ad00765721da682869
+4a95942753c85c64d92f4b88dcd97040ef4ea105ebd9484dd619af647e4401cd
+e66051032b470bf886860187534662ed1055d9f806c3900f51ca9316bf5040a6
+20a08e091673f56b46e67cb72a1ef2ed5348906627e36a8841e8ac25095d9373
+cd3a29702070db0a25ad4a717676d2d2ec3c7d9e56d93d58fe1a5204b060f0ce
+30ad0b68623ea5c9ee9936d1520817948c632d05a0bbb4469203f0b09ab0ae9c
+aaf4d07138e959c978d006ee8e43ac66d7dfebe9ee6b4b7e3b752756f46f30a9
+aaaddb28dc51dcbc1938ed00336e64229e17721ea1eee6bda8833998a0d80402
+ab6fc913dc9566fab360e03047b9ac5aac1a5938d791813cdf5bf2e7e4ed46f7
+f59338d7038f1afb2dbdffc7fac50bb5120170d2e066643e294ceb4e79af3027
+1dc687bf3f9223907a0312270c3422176c9100b18837ee44b8819c1f58ad9210
+31735bc772f44e7686adbe7d66f8d2144920fca8018ceb404dc492bae79ea38c
+9378ff1698ee5d78688280f169f75ab0b8d41f7bd8d743f646fc99a54f0f8c39
+1de62a654d7c3210f5970a92d8c4f00ecdba5c81f13b0cee90d6e245c5c0c882
+2c567af8f8426d8d10aafdc75c89e4300b5245b7af0797cae9bc1468ef223f22
+cab2890ceebdcde0b14b34352cc972211d7b0f7a643692b42acfc7afaf0bed7c
+d7ebc6d13ec49d4572a8e38c4b9f4f438b741ab511e80a4ad3ef9a59f4386289
+1a15eb71a578eb1e023662dd2f280406d37bfab277be9db10f44bc62be3800d7
+7ad88e0d9b2ac99a6019e94ea7dc9fe6b5ebad39854fb50978ab0a1c2564d6a8
+1b73eeca3864130601f4fe9563d047aaa1b43bab7c99e405cb787dc79463c7da
+f8e631af72a62783dbe8423d04474c689db789af45841614127ef35389f78f11
+f4eab534353b60021aaee76f905f84ae2b78a3cfeb6ee0df60995781b5770e90
+10087db0c1a25d2047f7ddff83aede84edaff8fa139de7e8fae938fb255118d4
+59b73f1c425c3bc60f10be0d2c2bf2c232596d9c6bd0bb48b097742b026ce689
+2f816e93b6327920d1864694a2a37476fff541adc73f49d1a6aeee410c033572
+b3ccb0ad997e21aace230a04c5c5de6efdea3b1e75034f99971ea63d289eeab9
+74d374612d7181871fb09cc4f794b9bb1e65b3a3e06086ec053f27b895c14c89
+7b982a512c2b8c8d420e10e0f0cea20248018cf4da5db6906e2922e8409c96be
+4d4fcbb50fea72d408dc1d5d8ec98941581645d19b03b16144d537aa24ddb0af
+2b315918ea4e2c02f277f2bdf435a114fbe797c2b9bad001f42c85ed55c53acd
+5771b9422b3911e900ecab0477675a4cba09480f7e33bd160ce5bbb7b557c06c
+159de70fff25e7d2a501fc923591592b244e8d587cdb0c494ef0beae40381a97
+198aad289211e2fa845284f688b2747fb22d1d1e1402a98e638193088f6e5feb
+d765d954201542f14cac6bf25632bccee9862d02691ad7ebd91991a6c179d551
+39838ade169d2852555ce7ed935c92313d7fda68e42f519a78faf2b7e8d44194
+6ab492b8965216aa72a733649271d6dd9b8f2c32b224fcc96bbfeddf4b15f963
+9017a66b1b53f167356521c759518732f66bbb56dd3aa4a543d9a2d7aef63e8b
 44728db6e2a56eb66ccc93e855ddc975dff89613db6df8ae89fbc26c
 msg2:
 2d937fbc9dd34d3e9a091e081388efe341606e3c7a2f756c7f472d3b8f79d582
@@ -5990,64 +6054,64 @@ de15f346f206e43a0414de081cab36427998e3b3cb9313603a73bfe9ef3e4c69
 8d26fde527263b33edb6326c9f605fc152a493def715aae844db8083cdfb0ef0
 317d5700a8e9d15338310b5b2ffa4221aa4dc99af8d9e906f16c464132d2213c
 379e0d36f2b27ddd46795c886fdf9db9c1797639e63ad83857ea69cc6220ddbb
-ac61f160d02bd2aadd8f37d7d88ebacf5341227b89312e09134808eda9300963
-946641a2f82c94baaa9e6457d208389827adcbc1cddb938c137343b8251fc7d3
-73b443340cf7592a8d4dbe5c4b3670c2e1bd298a7fdec5c347dde96bb74552c3
-848e367216e6e6accc847560f66a0f264e0c383fe2b7685c19adc8391d4f6719
-b67322009ae43b351c8f6245aa9b94285a70ae005445859a9e871dff52737968
-730f55b88b94be45e445e24dd8f1857e1e786724ed2823ee0ef8d10654070eac
-efb08983cb1146e6888364d485c1eb01d3d7752af0da7768591e1f9a0ad9e64e
-2c544fcd9b1ecf799ae0a760e29f350390b4c09bdabde4b7d03aa594d11486a3
-cc9e686e37585887032f9d3ae294591e004a580c79df2f46636a8a9d85b989a9
-0da850f9195693c38ad17015e20b09df5a548cd6609316ad3f366b03a3120820
-1b9eab8f265d67af2efb4be52064cdbc65e8bccb8022c1d841f319db47fedd2e
-869661cbea6fd27e2ac541f2f3908cbef431b655c32dc61602f3ddfcd6f49ee3
-be06a59201d8f83f3db556c20279551fc606f190d603a0f6cb00f6d2759ed567
-587d12a1cd3a6cfd7cf0c879f2b24d6dc792418c82c044fa94d5866bdd1d7431
-44fc786902d324bcc6b0bd99b6befa247f7a2c4c5c19e438f6eb458edc75855a
-ea213756dacab3912ee063ba3ea5bdcbf270c672bd3fe1452fd96aacb8373b77
-7abd2c976cc911e1bb35007b3f24f6c3d5559974407c26773c0ca1749e1e1bc1
-fd1836e1e4512c4c65ea7d875f2f6d5c799f60de2256f891604074ca5b1dd8d3
-89647a7ffcd3c44591779bf08d0735820aaf23be84e626b8c8dc2124141ed1ab
-4f24afa69cc2bda08c24a8bca4c2421bfe21783972f095cdb994096d68973fbd
-eb846089cbdd1e4999f1b8bd03ab525e9c9c144444187c9ccf8bb92b2614c4d3
-a0723ae778dab2e39d562e303eec128a60e9e75c21a0da44b8a376f40c0e1fcb
-e96fb0a932cab022e009d5a9cb81a4dcc16ca6b076ea20f4cfb5dba4ffa4adcd
-d543e95adb297d62778dc1d7772b519b3c094f7c5b8035449d49094dec504a9f
-0fb14f2b60b9cf37274190d597b2e74e4b5186cc92e234dc23195ef1794e7028
-f3448e535ef82775483a5ba79ab03396236a69a4d044835e9d2cf9712d9fa9a9
-775496401c0ed3c9b9fbe9d4ffb36d4e11d04b68920b24a392ff4802e8263707
-ea233519c9cc2f6dbea416a42789ed6ae0adc78f6b9822bc686e585d85e83077
-9f6b4a8b5a894d7399a945394200204f1fdcfedccf9b44e6134c1b1d4cf5e8b6
-6f2f879c0b44b2d329bd750330a55477340eedb80f0bfbd560278a843c9500f2
-c18e0da05f21fae56a877da4e4d1897d788fe208cd4d667f256c8402df307be9
-b4798985f9354d205eaa86e24b3bc10bffa2b00cd2517ef243b0ed1624c5f4f8
-10d3eef8bd9592f3d9cc8c66eea05115402dffd1af953273ee20a4fd6190ce2e
-d5dc23359c78af214dc1b1460790301b7da6c5597eb38e9fab7c13dc14df5f69
-cb323fab0a9fa8eabb23d0643a7689361d8cfb21559fb465dbc8b37de8c98704
-b516801fbe20b42025994e0fde354e7c4f6601f083b028a92396303aba1e7de3
-da92d80a62c896e714fe65115cda4c6a5342f2791c0a90dd96c8d27e6f293d9a
-2d6d74040db2e5e050d2b1419f37e07d903613197ff5bd75cccb049004daf11d
-aa0275eae522ba287b17d1b37ac21be27c2347986f320d336b69d6d292e08642
-3e0825ac612f054e3f39d13edf0559043bfc6449cd5e2ce068381ef7f9a89f2a
-7e069d80fd58706fea9563e3ae3cf63d6b6ebd6156ee0ac00f3317146159bb7d
-e454931c241fd8f56ff6130a439d44e6fe6324043c378f6440139032b336615a
-1295768889763fd51304b2ab6624bc07c34f4b9561f9c8292c38397ad0514c9f
-96e1938c8d2463be92fccc92258c7f2aaeef2941c7360b171ede3abe7553be56
-4927e55ec6ea47f8a9186ddcff9f73a1da7f6abfe8e886a1c54b78b6cdc3d393
-1cc7f707ea76e0d1be1c851d2183d8757fbba005283a367e937a0f85f62c3342
-433c5372d02325319421930d0ef6f59b55fe57a595c4f7f92d636d9310da3d9a
-877e05896130b48f0c73e6c1dc1b4812891bc38605dfa8451d11ccfe1ac4e458
-b4ee2f7414762db9d3ca2752d9cb1f740fe7095ed4cb1c62cb88c7283e66cc85
-f6b964cf0a735e7cae551c74ea46550517008bd25f56f92fc50161f4e7ac6b77
-ebac95c47a8f18685cefcd9b740ad22de7769588d3ad3dcd0555d579b47b18a6
-de7b1a893953198dba23c64288ef794899769d51d9e4174b6ccd72381e24f4a7
+903f186e84345279403d55721970b89be06cfaaf2cda431324ee5daad8b4e23c
+e647afc084d9ac6f93cde53dfc0fb410959837ad1e9878dcf61c910a039885e9
+1d61892ddf6446003139754e34123fb6d54f94c8f62e7bee2b25f8ac7ba56508
+18cd1fdbea495191c619a3856a973e0d7079f0d413174fb3872f413dfbc78b15
+882976e63993c101cd5072d20ae4dc26a510fab11027e89a09db9b532b8300b3
+ba9a36625fe141ab3c58eec961145e8241e8fe78937348c9a5261f9735eb05eb
+14c68e1d046088322c4b0fc9da24fc70a85260c9898dac8531ebd7f68351e27d
+177186bc4d872e265ed206baf456dc050194b2b809e06694d398fc69189d24be
+769f518c75a074f931232bd0e514c3d59eb8e8179af73298b4818eb0c4fa7f0f
+27e8c4044b34a7151f5b84773af42dab6df5cd0d074c85669496b9679e86f522
+c3d561a0993e7c400dfc596c271604b5ec100c6e4d556dea523918ee439827d1
+e591e04458efad5d37469afc9c06372640eb13905b57331aa1f4bf600a0d4d37
+1a5ce207c18569531bb385e53b8575029251f342f451e43ccb1de5d7a7184db6
+cf97efb1054fe0a116a75bc3841da20451fc1753e4c227828fe97cbbd92a3b2a
+28b3d9450423b34392a8dfce31fb65bdfa82a6539c074caa3d0774c1e2900ad2
+1a06af6de1f85c3673d28362239b8f0b2b1193eaa74593be1b8f710100f71cc1
+7545476283921170535b4d813187b48d12104ac4e861d1ecfd2dd7c7089a01e2
+d71a08740a047eb93a4768518414a0a0978312e20161d7195440a23137ee3236
+cf08f3465bafad1389f012fa39ba78a10e38b72f68459daad3c298b87ed1142d
+17fe427e715ab3624589b445641722d8e49ffe607e9b2bdc33faf1cf9bbc518f
+5b6e453a12dbb7ef11b472796d5d9e7f92e40e7a722c8d12c56a8eb04abac37f
+8d524c9fcd87ef2dc45091444747aba95a41d8169cb5a8000dc1d1153ea8e042
+8de6a9b6f6d3869cfa117e643747c81e2544c3b4ed0df2e4a902653c381d4e2f
+c0d5bb0a26aa2e6b3ff579c5dd41b171e1008cc05b4026995bb09f9487bdd897
+7efed922a8b94973727e9658e9d186d291b7f98bc6356d567b81e2a09d107f2c
+3a80947f30fcb8c7b03c993e09a299b4fb7bf712b19a40f8bcb3e70ab618e7df
+658967bb5505c90dbe06b50ee790bff04f85396a81eda0b3279aad9e1dfef47b
+6d35fcd12ed74472b375d94f78a5099f70aea944fae90caa765bd2548f51489a
+2e09621ccf3ede4b2ec0bba2340963eec6a3dbe0373d003267c6fbf8de3fbf91
+0f4e7a5adc4c63aea1523937c31a8a0b6538e6cf41777066db14edc9a24e198f
+be47c7da7ac10805f59429267e56db459b2fe3ca7188c9c6fb16a499f90694fa
+ebab31ddf69411dbd193ca8c0253fef919476c78e5ad319224869216cb2a5d0f
+2cb2008ebf70d593a4df7478cc650bb5eaf9e2a44c4b1ad8c1ea2aefbaaf5f8d
+c90cb62a0aec5e19820f051ace604a72ef9e20a83f963ccac6be4f6f0ce6b7b5
+163ec8c9a2534c486df8ba7caa90b5f42fa7b690c6edb7fca6d904f4c1757263
+cf4d4d27f378810f5b719965cc71b4cb0376ab0e8f37ccd4b27caa97687e89fb
+d60d195d41aa43df28f36c4b1a4f310eb8edab0562ae4d98aaa70203fe9ec027
+6d1dd16a4ad3770cae6407fc7d84c70573b5f21f70b529155bcf11e38ece9042
+f5af8d9a789e10caa73f8fd332c81f87c42881c0b6cde0084fc6a5d504420142
+d71d6282428f3335466010a93d1b3afc46d5350d28aee27b83d5a8a94d9250fb
+c88965f80275ba95c42da14bedf0b07b5d0252bdddbcb3444a34491704c7ae40
+67993453d573d8a41d7ef4c934946b8a1a8b49c445b337bf1141807dfa1ebe98
+9d4bf67a8ad4a4b2fe1f88a66f63d7f1b4371eb6ebbe4eaab9f173c74b0f8d5b
+71c6a6305f796415aa712e9f8b23bcfae355853ebe6c29a8aa6c80fd601e3ce2
+882914916b3a54ebe529526568f087ccce897e1d098f67259e2e8515a5b7336d
+cd6d2d64879b86bd8cb92b66718586b132d381aabec867b7d8db54e596aab859
+572ca4f7d29f46a7ecd92fd398b8c0477b228f25434c5746beefa1d879748341
+b1887d5170a0a125bc166dfa4b301b7ad12e7d452874322bdbc156cac1b66d2e
+a9401cd527a86e520003a50af45a96d322021338a738a84b730a5a154dfa7ce7
+697aa86b0f0ef9b517fdc0bac45f4a57b74794952b94dd172334baa109f2bef5
+3f4c424c34f72b3d07cf24e36d88d72de29ec2be7f9c8d387e0b3b0b1eaaa0a9
+416447e61816dc74f72b4ca2b07a88daa31623944d047e71b2e4ed13b847d07c
 msg3:
-c8bbb2ff0bbffb0dc0fc11cca78ec2f53b5523f811bbc6d2eaeaf3be39c9a9af
+103559e501d8a6bb8cb5a3d0a79d17b033a439b16ea19e6702548af53c636a33
 
 # Outputs
-key: fd317f41aa971761f29df797670baaea6b23b68fea78cd292559f6562917e859
-th: c6ff82554b8a7917a144e96b951bd248d776bf85d31c0cfcab09c94797c19ccd
+key: f21705ce9404f8d647b16d49cc29bf157e5e41a150dc3c188b84ccff9f3f6cb9
+th: 15c0e2b113d6ffb6d95f5cb88eba2ab9a554a7c424a5197db965423a91633997
 </pre><a href="#appendix-E.3-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6065,9 +6129,10 @@ PRS: 70617373776f7264
 sid: 5f02c05f74ddc40c6a72580fcca6c10e
 U: 636c69656e74
 S: 736572766572
+extra: 6578747261
 public_context:
-000000105f02c05f74ddc40c6a72580fcca6c10e00000006636c69656e740000
-0006736572766572
+00105f02c05f74ddc40c6a72580fcca6c10e0006636c69656e74000673657276
+657200056578747261
 secret_context:
 
 # Randomness
@@ -6091,10 +6156,10 @@ encaps_m:
 
 # Intermediate values
 cpace_ISK:
-76068b5b5bb45cd2ba4ebc558057af5d371c23a59d271de8c4ca8d589f5549e0
-548e84c13d9c3c9dc7f33707edfcc6dfcba16113298b0282d0c531c800e04814
+3fc5f2f4681460957cfbca56845e5e38d5642e212ffeb286f700e8af1aafbb8b
+9d05eb7a8670e1c7faaafec142cee3cd0f372e40b9c681fba3d58808fd2bfc5e
 cpace_th:
-56903ef8c04ffaba94a9f63b0573398ce519289408909da20580c10120dc40a3
+1ed8c1b8e4c55e0d7cb02a1f8d25b9f89df2633ce303c8de8868b0ca05f816f9
 oquake_upk:
 cf885fa36d91e94d5e1d6a306f6c1f39b6d0d2487f0b822fd92e291987227d2b
 5a78e6248a46db410ef7b672da5e0e387a1a9b1022af896ea00d5d6c94df27ad
@@ -6149,66 +6214,65 @@ aaae0fdc2b3ba1516327775cdce4027290e8fdf02df77437914d058f182dc1bd
 oquake_k:
 53b55996f289077c2f3816e37353ef1fb3a0e145706aa87ef54478c86bd42de9
 oquake_key:
-b2fd701473e79dcba51f65f2dc66f24feef1c7dc171afb69038ed569d0e71159
+eb08975ca6e897dc138177833382c8d2494f9aa0a3839ed4967e86a390d742f3
 
 # Messages
 msg1:
-0020bcb5882fe0e6dd63cc591f6395c2bed43267ece198751e3a3cfb57af04f0
-7137
+db6e98b0c38ed7f0568a090e917dbb7a4dbd88c3b0c61f47ba26eca732f7b627
 msg2:
-00208fcefc32c6872b6fdc6294c7f1616d5e79cc06557fb1b7fba54f1a533821
-187b2654c4038869a1f7082d8dc9e1fbe4649afaa70eb6478cda096bea348ceb
-7a13300309df2f5a7dc9d6654e5660130076787af0b30ffecaaaf9bedcad93e9
-8169c8641fd58ae05462b11dd101619a8b04190f6880619f48ed43f594c442db
-24541caf2013bea023088b6b733dfab26ec00f734025713608e870abcd714863
-5b4ecb1834c8007a5da43e016a4211079d4cc0aee8778c2f736e7c8555e17155
-609382218598f27086cba06afc0d421816ee41f47e0ab494d13bd7d506c9d23f
-d0ead24b1283863bf699a1afd03652156ffdb71f7ca1fa8a67894624d83078ee
-2d0dd5703d4fffcc5326f5796a25ae7188f92fa11f62316a094aec9986e39a71
-641a9c40a9feea32dfa0ae2d1dd97a40d9eb86a953e19066778e606a09851d7f
-207ae24e63a2aa0f079ebf50a2067fd6941e6190b0803ebbfbcf9462d435a2a7
-9bde8cd1b600cbedbec859d8b298a2f27c00e174be34ce779f2b48a308ba56de
-f9c7cc036e7421036848686f99878e9e4dcd3828fad4e2ce6ae215babe0564ac
-73a2d4b083f1ecd7de91c3a4f7f7a80606f97d7a3820b924cb5dcacb2c7d81a0
-ed614b3fa9d606479d33acf71816c8a433b7c40d7ac3a27edfea430b189808ce
-d5c6f0dd5a4a295e043faf74e79e660d3ecb239899b1d861ffaf6735ff201881
-87450dc36a39759ce85753e89712ad1d551079d22c15f15ae91628f4c3f73e69
-1d14a224a77fd11311beb75747e849beb06ba83ae9c0904f279c183e7e063038
-51531812a60d9669265c79b58a9ab8b771b49def67750c12408e26ccfc516025
-f0e147acb53e5c8aa93b0d89786804be136e5fc6d19cf568bda1a98b2504edbe
-94ee2d5a7345f0fd32ac13461bb853837c954fbbd3e496875afdb3b2bb8bf4c9
-8caf126a6977a7298fbe8e25093048a64cd7e6e8f3b48ae0eaa8ccc559c97661
-568906c4531cbeca62dee50b8a91bb1c5b219d8863391730becb93afb66aa74b
-fa5ec37245ed37e297e560e257c8cc61fd7dc011526805dbe5389e2932d1eccb
-8be7b7debfb8b50189ace1ac503ed54feef10f2c21944f7c8cce77b039c169ce
-c864fcd372588f140da6e85631d0f0ccf8adaf10ffd2cb0e16fa6a89cdb1cec6
-c86bdee27dec6ea148d6324d40942fbaac931d1f1624ba7c8bc50512d1f7516d
-9e8461953f0bbb30298b59c6696c92fb181ccb70d349b64b6a17eaa5b9ded560
-b4424c78fb266981127918ef09bfedb660e5baf196ec0d56d7495bfd084dc1b6
-076b6bc66af7cf0ef848fca6d67dc6ca3a281cce540b985b79dd908ed436347a
-254e5ed503fb861202a8127559ef14fc4df9c5b6d23131669a9a4e98f75d5499
-fe07aeb059c2903134b00f68955d761947a2e05071796a269182e29882045324
-3925bc667c49b0b1f648c889e6266698f4bc4de6206d54e3492ae2c0e80af673
-a7cea832eacd56c2abb5f6529b0f89e43c00baf0b729998c69f4bc7d18158b8d
-bb43d34dd376428dcf89a9452c7fe536e55c32cfc55e1faf3fd5ff5530329fa1
-345126f4c622af2ef18c1f1b441e5751d2e1b0b8a05cdafac3575ed47a4d9297
-c51086875e5bd52ebd780409a3a6bde77798a1b3781f1291b7920603afad0774
-0a4330cfcd726907849ead17273e835e9283a98f7cc44fd5dfe92fe09e27f3ed
-04ee9c1798c31478e40a0ec5c517396e9601a9a6415a1de0d07137f64a01861b
-512d4666e109c4177f5c89e7575f61e7de5330c46fa2d293bd0d5674eef5d3b4
-e1de348b3a1c9a3abe095e4acc3cdca762930921bfc770b731217a7e3b3e04b3
-2aa32b695a3f881ec5dd1d2c6be14601cbdf9374b17c1fb37542db682b2225fd
-221e5661e32293547be1ef1636fbab39579b7ca01edf06778b1ae93a241f9359
-cad4aaae37a2e47c525335115b0635947d588bdd3132a0c30e1ac924407f9655
-eb78e6dd593211b75cfdc917fea1ba0b4e9fe220f3d2f978a888c79dc1e738e1
-eeb27667e631add9618164b8cd0c55d448649bbe4e1f31fe9435da6f7680e502
-3e9a3bc6da40bfbbf40a4d15c062e573e6ae1d2db640cba072553fc1c8cc232f
-817b5b2c10d8e4c60b3c7dedbc4dac8197bd17ceb0d577b94f86b8dd8aa601af
-4968d7c9efe8b21a4fdae2257044039b3d35e167cf32e2e2865829a931c5820a
-48c6bc3d92111c46334d1bb321a55a8b36c9e5af54ff5b2711c7cf177fd8914a
-0f347f63b1545ad5bcedf6731c2afc867799a1115f55ae4572f16f4364a87db7
-db8b3c7e7d0d10ce5006e2cea294ceac3b962173f982d83cfcbbda795d9d5479
-981a4d62af99f552a1098db4f6b8eff774c953bd3f25a736550c6dc2d751
+ac10915abcad0d206b178848e484b44a55103970472f5fadc15a9792262e286b
+4601815059d86a567a0848ec0e37cdf5aad25c37d16079f6287bd3158ea9502c
+7f3ab18ddf85edb5027dfc01bef67bf8b6858242f5242fb70da3d6030f7c0861
+f641e3646bbc25ece36f6c2f2004f6072f2219a65f05ccdabbc08c49238b4c5c
+1d565c2d533951e0aa0e19e725fb0735124333cc9a89b60762a675cb71dacc09
+1c07cae290819e84c1661491dbd81dadc13a2808b529a02c88f1e1ff79854f4a
+26a40b27c7e53c8f0582de522795fdf87d96ee34f6a25cd9d423c0f4b360ac7a
+e0de73d1fbec8eccc905ff3b9ea0eee7634e7ceb6b9ed6939f69386e0d599fe8
+d8b4d8679e25dcad8fd237c02ff8306a6659efff4b99f91e67fb631fb0312e9c
+e60ac8abf710cdea362ec187f2086d00efbade01c27e6a9df8ec80c83e50867c
+b8864fa2cf4554d7cf05ff7b5f2d5353d7d3fa978238e430fe0e8ea51d21378c
+52d9e994bec70bb5fe0d5adfde32add86288a0c55fc38020c796626f532a82a0
+089fdea903cfe8a09938a8c6023d3f123c0004004e3fc3a2876cad50fcfd8cd5
+d0d87042722b1d7441f7923529add8ce6ec566df9402ee2e065a7579abc5a779
+be169116a799addcd2b04490320718182c0399eb1dee4730c898046a845e5f1b
+366fc78bc1a02e43325dcd7f5ca163d5e935b68afbf7750f0838efac494a3ef7
+b6e002dddd76a50275f3878a0859a5faf8644be6d80d74a6d267fe8f469ab24b
+5213eb5eb6da4519ec041a2a00f7cf6448602e88635b1074bd2ec312389ae10e
+dabbd92fd1ceb85e04c4313327030822ddff7abb4f84dec6bceb84a87f377065
+1b737f29b6e1596deecf6c82bf082bedaf3e1d26505d2e2c816badc8c7665b0a
+1346c9b3bf715359d715f6f5598666793f2f2c4c58a86bafdcb96916a2127265
+b3c537d876a686a3e79c26ba1584d94fb04af27c59cde19d868080e42ae29fd2
+1ab3871f406344f591cdd9afd931ff640ab800065ff6d04bad116832f8283b24
+a59e7c5172bf1f6ab97d7c459d1fcdd8d851047b6cff50f8874f6e07551a98c8
+448a88b34e4e38ea10420e40681afeb8854885879008b4d0fabf4d9a69494b5d
+c2465dfaebca744c7ac0a5900745219d0621455f21ae1bff29687b9951d55542
+38b96dd54cc92ebc586a48314f9457f16ab921591994f8c93a460e4440848974
+83151cb29cdb75aee4beef6d85288da54609a3890f4b28996dd47ce82e448cac
+877ba8c40b3ad40d790a5f69adf070cc2368efd342439b208225fda2e56b8ed0
+e17eb42b305550eacc00526db5656639af0fb3101f45bc950784011cf2f87faa
+66c488edf0c750816e3105ded9ef7f4d0434a3e6c276164b38735a95666aa2ac
+9da1d70f8b8dc3cf82826e65513ab8abf12f6f0cf02c2fb8c80021dc82e80917
+1922fe1ec4c5eee976ff760f92b889f7b9ec22e38b8653993328620977095129
+e724586600135a5e4df16c7239eaf1bdffb31b98d9b7ed0cae27fe31fe5535fe
+3722fe5525597884fd418785faa3bb9dc9d0f59fcf50255023428238a94cffd2
+8faca10c9cccb9ca058410a1e77087c31c0ebb76eb14c14a29329c1c1d928ec5
+a99021c887d0d8ae8d6634220d2bfb2be2ac35502b0403b469781df7fd50eec7
+f73d991ca9d5bc9ef56b331db903599770f7e8cc2b95e5e11a705af43f041c2b
+6e14aca9125eed6008bf0687820d8dc5067bf115099246222c47b3a66ef05e53
+d82704f6c8e9ec51805776e6bdd39864f48e40fcdc50ab90ffaad25e4e443cb7
+c43d9f394a830219644fe1206c0fd9f048f6e31dc34b09dc16ccc0168ca621c7
+ea2d6be1c5f77e139cf32c9cb59889f6c5cbc2e0338ef4b94aed301996be60f8
+529376706c3a1104267ac84660aeefa3768ca804c0db7dc3bb676982999ed3ec
+93466a42cae6faba0a45bf1acd1359ea2d92a3f4f32d7856991ad6e217a4b4c5
+75404083c2bd9a9dbb77690b8186940f0c2aba02c27111150b54bb597a2073ff
+09ebadfe2ee242a8d0b5b8ae23fc52e93e53cf62c0d19f47bcb5d740b749246e
+c7f89424ca27399ac35be766643756f3dd0b7ece590e39551422096393129996
+a10848b20874d4843e17242ca8996896cda6119e4a774b74aee023257ebb2f96
+006d762381ce08fb1ad6f62259121ab384a45b6f2940f329136c6891b77ec2c1
+7fd255a991dd51966976b4cbeebe3acf10da1a127afeabc0686362c6c97328b4
+75394b4bbe28e883ed04d6c4665d3967057cf3c8fba077ac43643f1241dbea74
+2c860b8ea2f1d24f002aa2f23ed1d238aa1f24347170e4b2bf4a53065479981a
+4d62af99f552a1098db4f6b8eff774c953bd3f25a736550c6dc2d751
 msg3:
 c71826db2c8548192e7c22e307d3e1a7e96c11540b0ad7b62d0640d29ef364c3
 c33988839f1ead3a7819349c2430e264938525679ab72c406fe7ec63dbd2b4a6
@@ -6259,11 +6323,11 @@ dc4ce64fd27dda82501b536e8307578329d29f2a9fffb0ce5c2b5e1795f4be4b
 52f9442e4195e388a429f34a776f9097181c7efef4f2085004008e1db25d7c52
 e0162cd2d49828d8e35e45c27bb6c96ee23babb2e9afa16b3c5eaf00cae39626
 ca95833e873e08df868ce6ec75da54bc36da54f0d06cddafea1d59e0baa1b380
-53ecbe15b67f5143ba72d11f9707a116427f95912ee19d408954110fd3eb8e4f
+35a031afc168ea300add19889e74e207e0282e5ae3cbf565fb8acc79e753a2b9
 
 # Outputs
-key: da7749513854187ccca337360cc9fe85bac2446fcd4560a186fadb14cdde6679
-th: d87c1f03732425d5e04b0435a8397f03d894d5f4b4391132982940fab0fb31f9
+key: 438c564ef7e7db144e7b7f0f82e4d03fc4d462812ae685a0fc847cfc25d7be55
+th: 9ef93052c4a617c65cc9be82c31064ffd6752d5deddd5774071589b4a7cc9a6c
 </pre><a href="#appendix-E.4-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6289,9 +6353,10 @@ d06cadf597f5edbe49665a45e5fc64a4edd0548f8f5bf378af6c36716f3ad1b8
 U: 636c69656e74
 S: 736572766572
 sid: 54f8c1bdf63ed6ba5003e76b5cfb83bb
+extra: 6578747261
 public_context:
-0000001054f8c1bdf63ed6ba5003e76b5cfb83bb00000006636c69656e740000
-0006736572766572
+001054f8c1bdf63ed6ba5003e76b5cfb83bb0006636c69656e74000673657276
+657200056578747261
 secret_context:
 
 # Randomness
@@ -6319,53 +6384,55 @@ kem_encaps_eseed:
 29d75bae549e77de7fe203fcece7c33aedd465d3c1b7e18a8d12e5a9f8c876b1
 
 # Intermediate values
-v: a37ca5142da5199502f083958b11c6a71bd46984c4a827ccc820409b6ecebb03
+ksf_input:
+ca7041df56c22661d10f4302e52a968b4ab9f498e7ba515400305943cb65a862
+v: 963977ae65344f410829d77f9bab342623f540e17a3a9c84e487059e87ac9ab6
 seed:
-9448e7b1c350695493e7b6089a04e47611016c83f9a9ec8da8dce61af053e033
+538ada69d24dbd445ece3adb48f711746432d8b9588d8ed22f97eedd598814d3
 pk:
-6175860aa56fe9e7c801abb084753c15f521a4f968e1a0998f70634042bc136c
-cf7f5c2439508fcbf598c9673a17755e9e58a3166b35ffa871542a87fc3c767c
-c5163f4219b277abea36a0ff6b93ccf9b24078abce462833274f94215d120171
-71aa72b73a0bada6c2200218a14cad37e15f52180deac826babcbdd2f348c042
-272bf3b751953bd971b269193b74e501b76a6aa93404df167626932a5dd4c508
-e8262f5060b632c7f5987204c7cfbe2c03a0c3793681475a9498ff7a1abaea13
-34ac7587528ec2bc950ac309af4625bce4c9d2897bea76ac5718040de74ff0ab
-358b4133e2490e708773068615c6b1478f2a028cc914a2d519c2c41dcfb0a3a6
-95c244eb908f5572165abe6c8801564aca3cd5cb041b05603564f3a7325d337f
-2cd4962a4b30e1f0021065a88b03cb9676c005364d334a619f54483e3a1a0300
-cb76f29fab2710dae387defab0be5c7660b68f2029585d3b3165008fe373318c
-9a4d7d247c6b266f05f173900b4436da4258b160e45bb0f7a5b0970746b6c507
-f8e6015de765e4e33ef9a091fb9a14163ca81e79b2fd6112381053ed00554884
-6378e91658e80ba135098a07950e4123dca56754aac30d300a97c5961b373a17
-3a531dbb127061ccda5a5a1e71286b584c806bcd6283bdfa10c785c705d4b150
-7d9195d96a078d8905e0e745562130baea55790ac85e0b45e42ab020db720720
-13a299174dac4ce818524730798615941ebc979d11cdf89131ddf206ee69440a
-ea653b713326572509ac0ead234d4635120d30bab4a39947c8cd68c9adfc57b5
-826164d712c3e5627a6d742a59cc11e0697d06070a9b42953a8166a8c04e02f7
-b4326065675b3af4c1cbc4a9368951246eab6849aa54cfc2c58e20c4eb9225bc
-5026c0a7b8e88165b8048ebc171567f5b4e5a474be2594149986096c69a71a15
-2d853f35f80c9d03bb20528796034666127c59765e1dd97e83c287d5d66a2b88
-7e49d8ce9e8490f57c40d5d3998b467fde8a15b4ccb83c03606c0103cbfbbf11
-3408848429b6da5a634c3329a09f319763b7e0c70c11a962433124f2b84d6362
-a04bb1c1ec99d87316ec9ca566c07fad813a63f88539c6a3aaeb95f0489b0a85
-c59e8c849349640670a4332831e3282e34a21cbafa09c501aadb403eb61690f0
-67a5fd61251405a7a9fc4b1c8971c1a42d7043af6d607beb3c9d259ca933a518
-82f68a1d4458d3b70fdca40b0b8a1c29b43878208d22e3658b68cd02454ace24
-5c1cf130f9a759d4515308dcacd705759a0244ecf5bdc8115a929a408af475ab
-cbb93ff8668be716300c50e576b6790c179c82262b024c0299bc108b446582be
-9fd4008ab70dce061f1e399ff2ba36be68551ec16b8b66aad8c1022f26c10e55
-4f2cc856bc1a8d0b4113b8222e39109127592d2557135208a332e036df6847f4
-26c8d0bbb147dca84814294903735466be49a8485c634a01ba2c03374218700e
-76b56f2e692fdcfa3012e19ba40a5d31f64815e49de5a62de4a71dd9a9732c04
-5517a57b5e6a46022852e2cbc463ac0e71f7b86475b088281b024220ce7273b6
-1544e2d520630a4b73ac5c08f349c6c34bb4d605dc4198088410080b94e85a22
-9bbf96b49a72b5f8eb5d313e75acd22faf21f854904dc8e6afeee362878cf8d7
-0d4474e363d78c3d94c8492641d5edd62e588ab751150ac05845df5a1298e722
+cd495e323662b8c90bc4701f113223d896a17d6a0091157765ac0c5ec443817b
+4bfb702fc0704fc92305b26b57b89ca9e29c8868ccc5a35b20997219bba94bbb
+2ac7d5951bd55c05d87a5a1ad4a89cb81d5178cc1e0577388c55cea8a770b826
+89c24ff6b028150c0d3017af797aced2bcaf5802127675bfadc4771060ac5c60
+3d5aea6aa8d067ff819a960c068d0856374282221aae29013f444c1ac748cc1c
+6cc5bcdc00a855291329cbf7c07cd5c0bfb0d70f0d12851484a3c3e8212a4852
+407211019a1b113a507ea50053763322ea3ce26a3d787439b3a78ef091a31206
+b07cb4227775b560419da328ae0b16a69256beb6291d492ba5981c13445c9f4c
+207429d25513049b876b8499b805744259b318480b1c84457b70c8065fe6a58e
+18195030b10193a3962595bacce17bc178c6e7e10e71e1aa99f73235d3a6e235
+1c7c03bf24bb4a88565287960dd0c2981b486dc5730f04d30018b5bb78009fbb
+5ac8ba9b0327298154c19f38431e97948f663c7ce7e2c5392943ccb478178c8f
+1814b43a345b85b0333de40e83368744203a9898c5f39c1206e3bf55428aaa72
+715d88b827b248734611637269dc87bad604bb9df2bc7be105a7637ce7288874
+d474f5a7157acb5b6ecc978af175a4775f7ab87354fcb48af21e23c24b599bb7
+04d0a8e79430a985ab516c97163b04fbcca890e7cd5bc18882b17fc5544bd1f1
+4eeb223876e3bad2872822cc99905044fba91d5509ad60f5617a07751777cd4c
+fccc9a09150782c691b371677247c8315e47ab80f8e5ce750077ef769a113288
+e1a2a7a5ac31a77b30b5b74488b58bb3db461eb72a9490cd6dbb72e298bab3fb
+b100f54c69544f7c448f647c93c3272aae5a00eae36d27b69d881615e8fbb37a
+818d95a319f2e02c588b7a5b2bc22fdabeb2a20481fa015c37cee790325b7073
+e6c48dce3929a3b24550c30925eb5544e544cef45f4da3cb9ff50db8194f12b8
+7eef7cb60d18051eb322c2721dab0259ec28742a937cae66756cfbb4cb09b165
+1a6c6b2b540d1940ebe0bcc405c19e728f7362ad9e8083b2bca1ecf44749d56f
+e162afc2d749498247e77715f4ea5de198043682a1abc454d468b886b7b81a48
+5b9a438fe25190829b8b166b308f8b1b2e46293353541f6b6ef1c2a9a7b32a6c
+a41b940050677bb81d25a8a64909f74c77f0c2447bc0878cd292da728ba2b43e
+edbb2416f55ae9347f9eac0abffca17b8742d40a0db1a9579ac130f862209c43
+8a6ec59e891a6f7901527826ba6d399eccac63c741953d79bd6881494b50b665
+fa7551b23ef0d82077692f5081be3a6b7e7b87334d0a2867ac760f213e13eb6a
+6ba87d86fa16194c99ecba3fdcf8b06e63a1d1944f80ea735f15c40dba343633
+006c7c631a98490075c510918e0f725065668c08f55a3d5b500db29d001095c0
+1ab7d0a3c2db04937b8764def1799b4c4782bb313f39369d6255b2c4c601f2ba
+8ce1c8e5e80b50a183da94576e85b870c6a67d976134a535d6ec4b6f6680de3c
+c9e48a98d73066d065696d745c57bb0591510d3621871c497f94c51a464acd52
+c95bbdb983c0d814df2b6da0196a8e131d502c815c7310ca06a41fbac18ec266
+ab046b43098f31f64e441297f7f1e4ca5a0a02466eeeeb753b9218ed20203469
+90d2d1300be6055bdea22907aec8952f85308843c257aaa41b6e4498bcacee40
 cpace_ISK:
-c9f3a5ad895cb596360b5517bf4934b2209ce18aea5542592b922949fabdfe93
-73e0d408f83f5d3880dc3dfee50cdff74e6c5463c10e7065483c06a1e24ea007
+74129afbfa7061087e3ba7be09bd3d6586c1316de27c27da3ff69f80ebc799bb
+4d63f124d139c718fe9b3b2f4e5d9220b28c5be6329bd52431705ae18fde8c45
 cpace_th:
-e96915b4e2deae693e1d521147a9c8dfa6bdda42b0c3b60af14230887901573a
+9756a25f265e97a79cee705b36393fa98434e4ad085ac6907129239bad8b773c
 oquake_upk:
 843be5f1e63ecfec54f6f85baf3224883e6bab7337bea2d2d76fe9147f3bf163
 63504c641945c9ac419450b2d9ab20826367865d78a19a3fa133cb6e78dd47d4
@@ -6420,115 +6487,114 @@ bbfde0f53fc5890bde7106b66921a9e05246758c031ffa57207a5e9d
 oquake_k:
 e905f105ba20d20cc9247c691a80d7bea9af2b70ee70eb985c15a4a6da4608ef
 oquake_key:
-935eb74b2b93e431e1585936335c99f8377ebc9bae61b1fe4330e0220b949c60
+42a2efa25e280a35d6374641dad2fc616953da90e9bbb9dd6759200ebf4f6ff9
 oquake_th:
-385a8e60b1f6efdfe7316767158ac9a892377a7ef3ecd3a9f5b9b182088c40d7
+69d3cfb26ad79568eb42b4a7e6e922d079f7b6a25e8c07e43d208cb87537c31f
 cpaceoquake_key:
-6aabdd9cabc86db4bb916546eefb35a3feb35411ae12c0524ffbae4af5ee1d55
+0b1154113444a741fc2f416c6f90f2c5274746d1acbd50e50302c978b4a5fe43
 pc_k:
-99a52dac35b2d447e7061e035574aa94725d9e953c448c413d2a4c021ab9c7fc
+74003312d051ffc22f8ca51b18e7fc1d3fd56f846828a1da14e6aeb7dc5cd8fd
 
 # Messages
 reg_msg:
 d06cadf597f5edbe49665a45e5fc64a4edd0548f8f5bf378af6c36716f3ad1b8
-a37ca5142da5199502f083958b11c6a71bd46984c4a827ccc820409b6ecebb03
-6175860aa56fe9e7c801abb084753c15f521a4f968e1a0998f70634042bc136c
-cf7f5c2439508fcbf598c9673a17755e9e58a3166b35ffa871542a87fc3c767c
-c5163f4219b277abea36a0ff6b93ccf9b24078abce462833274f94215d120171
-71aa72b73a0bada6c2200218a14cad37e15f52180deac826babcbdd2f348c042
-272bf3b751953bd971b269193b74e501b76a6aa93404df167626932a5dd4c508
-e8262f5060b632c7f5987204c7cfbe2c03a0c3793681475a9498ff7a1abaea13
-34ac7587528ec2bc950ac309af4625bce4c9d2897bea76ac5718040de74ff0ab
-358b4133e2490e708773068615c6b1478f2a028cc914a2d519c2c41dcfb0a3a6
-95c244eb908f5572165abe6c8801564aca3cd5cb041b05603564f3a7325d337f
-2cd4962a4b30e1f0021065a88b03cb9676c005364d334a619f54483e3a1a0300
-cb76f29fab2710dae387defab0be5c7660b68f2029585d3b3165008fe373318c
-9a4d7d247c6b266f05f173900b4436da4258b160e45bb0f7a5b0970746b6c507
-f8e6015de765e4e33ef9a091fb9a14163ca81e79b2fd6112381053ed00554884
-6378e91658e80ba135098a07950e4123dca56754aac30d300a97c5961b373a17
-3a531dbb127061ccda5a5a1e71286b584c806bcd6283bdfa10c785c705d4b150
-7d9195d96a078d8905e0e745562130baea55790ac85e0b45e42ab020db720720
-13a299174dac4ce818524730798615941ebc979d11cdf89131ddf206ee69440a
-ea653b713326572509ac0ead234d4635120d30bab4a39947c8cd68c9adfc57b5
-826164d712c3e5627a6d742a59cc11e0697d06070a9b42953a8166a8c04e02f7
-b4326065675b3af4c1cbc4a9368951246eab6849aa54cfc2c58e20c4eb9225bc
-5026c0a7b8e88165b8048ebc171567f5b4e5a474be2594149986096c69a71a15
-2d853f35f80c9d03bb20528796034666127c59765e1dd97e83c287d5d66a2b88
-7e49d8ce9e8490f57c40d5d3998b467fde8a15b4ccb83c03606c0103cbfbbf11
-3408848429b6da5a634c3329a09f319763b7e0c70c11a962433124f2b84d6362
-a04bb1c1ec99d87316ec9ca566c07fad813a63f88539c6a3aaeb95f0489b0a85
-c59e8c849349640670a4332831e3282e34a21cbafa09c501aadb403eb61690f0
-67a5fd61251405a7a9fc4b1c8971c1a42d7043af6d607beb3c9d259ca933a518
-82f68a1d4458d3b70fdca40b0b8a1c29b43878208d22e3658b68cd02454ace24
-5c1cf130f9a759d4515308dcacd705759a0244ecf5bdc8115a929a408af475ab
-cbb93ff8668be716300c50e576b6790c179c82262b024c0299bc108b446582be
-9fd4008ab70dce061f1e399ff2ba36be68551ec16b8b66aad8c1022f26c10e55
-4f2cc856bc1a8d0b4113b8222e39109127592d2557135208a332e036df6847f4
-26c8d0bbb147dca84814294903735466be49a8485c634a01ba2c03374218700e
-76b56f2e692fdcfa3012e19ba40a5d31f64815e49de5a62de4a71dd9a9732c04
-5517a57b5e6a46022852e2cbc463ac0e71f7b86475b088281b024220ce7273b6
-1544e2d520630a4b73ac5c08f349c6c34bb4d605dc4198088410080b94e85a22
-9bbf96b49a72b5f8eb5d313e75acd22faf21f854904dc8e6afeee362878cf8d7
-0d4474e363d78c3d94c8492641d5edd62e588ab751150ac05845df5a1298e722
+963977ae65344f410829d77f9bab342623f540e17a3a9c84e487059e87ac9ab6
+cd495e323662b8c90bc4701f113223d896a17d6a0091157765ac0c5ec443817b
+4bfb702fc0704fc92305b26b57b89ca9e29c8868ccc5a35b20997219bba94bbb
+2ac7d5951bd55c05d87a5a1ad4a89cb81d5178cc1e0577388c55cea8a770b826
+89c24ff6b028150c0d3017af797aced2bcaf5802127675bfadc4771060ac5c60
+3d5aea6aa8d067ff819a960c068d0856374282221aae29013f444c1ac748cc1c
+6cc5bcdc00a855291329cbf7c07cd5c0bfb0d70f0d12851484a3c3e8212a4852
+407211019a1b113a507ea50053763322ea3ce26a3d787439b3a78ef091a31206
+b07cb4227775b560419da328ae0b16a69256beb6291d492ba5981c13445c9f4c
+207429d25513049b876b8499b805744259b318480b1c84457b70c8065fe6a58e
+18195030b10193a3962595bacce17bc178c6e7e10e71e1aa99f73235d3a6e235
+1c7c03bf24bb4a88565287960dd0c2981b486dc5730f04d30018b5bb78009fbb
+5ac8ba9b0327298154c19f38431e97948f663c7ce7e2c5392943ccb478178c8f
+1814b43a345b85b0333de40e83368744203a9898c5f39c1206e3bf55428aaa72
+715d88b827b248734611637269dc87bad604bb9df2bc7be105a7637ce7288874
+d474f5a7157acb5b6ecc978af175a4775f7ab87354fcb48af21e23c24b599bb7
+04d0a8e79430a985ab516c97163b04fbcca890e7cd5bc18882b17fc5544bd1f1
+4eeb223876e3bad2872822cc99905044fba91d5509ad60f5617a07751777cd4c
+fccc9a09150782c691b371677247c8315e47ab80f8e5ce750077ef769a113288
+e1a2a7a5ac31a77b30b5b74488b58bb3db461eb72a9490cd6dbb72e298bab3fb
+b100f54c69544f7c448f647c93c3272aae5a00eae36d27b69d881615e8fbb37a
+818d95a319f2e02c588b7a5b2bc22fdabeb2a20481fa015c37cee790325b7073
+e6c48dce3929a3b24550c30925eb5544e544cef45f4da3cb9ff50db8194f12b8
+7eef7cb60d18051eb322c2721dab0259ec28742a937cae66756cfbb4cb09b165
+1a6c6b2b540d1940ebe0bcc405c19e728f7362ad9e8083b2bca1ecf44749d56f
+e162afc2d749498247e77715f4ea5de198043682a1abc454d468b886b7b81a48
+5b9a438fe25190829b8b166b308f8b1b2e46293353541f6b6ef1c2a9a7b32a6c
+a41b940050677bb81d25a8a64909f74c77f0c2447bc0878cd292da728ba2b43e
+edbb2416f55ae9347f9eac0abffca17b8742d40a0db1a9579ac130f862209c43
+8a6ec59e891a6f7901527826ba6d399eccac63c741953d79bd6881494b50b665
+fa7551b23ef0d82077692f5081be3a6b7e7b87334d0a2867ac760f213e13eb6a
+6ba87d86fa16194c99ecba3fdcf8b06e63a1d1944f80ea735f15c40dba343633
+006c7c631a98490075c510918e0f725065668c08f55a3d5b500db29d001095c0
+1ab7d0a3c2db04937b8764def1799b4c4782bb313f39369d6255b2c4c601f2ba
+8ce1c8e5e80b50a183da94576e85b870c6a67d976134a535d6ec4b6f6680de3c
+c9e48a98d73066d065696d745c57bb0591510d3621871c497f94c51a464acd52
+c95bbdb983c0d814df2b6da0196a8e131d502c815c7310ca06a41fbac18ec266
+ab046b43098f31f64e441297f7f1e4ca5a0a02466eeeeb753b9218ed20203469
+90d2d1300be6055bdea22907aec8952f85308843c257aaa41b6e4498bcacee40
 d8f4938d02f56defce1bc453ea277a9dc5721b9ca4824a9f4512e6a95c06497e
 0006636c69656e740006736572766572
 msg1:
-002063af203866b894ce2043caeac4bf6128a71597d94c4f656b48db5c0e8f51
-1407
+0e77416d4764e51f2fb7ba628d6d852095396e65e0f05da26db0890905efd502
 msg2:
-002071a16aad67a24e752504034f68d4f1239cc545f5c45742d3c8f513790ae3
-0b1ab38d9b41929d7c70acfb15cc6e21bc3beb0084b5adb25b7ec49fafd5294b
-95d69577608ecb6bed38c2d54c52942e61e6eb9c967cee6a45bf30f71ee2604b
-6ca8d95abd53ce2e873e5d1b7c609aaf7446f4434657d376d66982e7f812aa9d
-4c67cb43fd005ad39ec1d93899426ec8c2e6eb44a85e11e4c32fefbde84ae59b
-3e50944d762bbe1c6e14e2d54c07a2da8679ee30662dd10d3d18aeddd6aef45e
-6afb15d7b82de62c4be2563acc2e882d66da0e5b26cc81b815b9f1f06b6f60b8
-2dcf8d3314a825fb0b4e8a1c2774b1b7813e735a9cac525cd5246d5500150ed3
-b30cd7be7817cbb348147fc050a0bc620f6c0e835b071d0eb9018f97ef4180a5
-3dadfdc16d3e3ee5acb6b0c436d7dcf3d7185bbe8b67569fd01c8f28b350fdce
-8b75ea30cb0f8c2bf01e1e6d2a04f562d9b1e5aaa0994c1f2a3cc0414986b7d0
-85d279753c608fa99d7df9ffcc24ef471972ad81c529cd91f77b7f0e5c9b2b4a
-fb346a046c936a2cebf320ffe3e4c2ba7e18c6f8256407366ce0a5a9019fc1a2
-6026b655ce7c196c9cf8b0c9c5e64e60b480f60093608ccd7b6113ec3a07ac93
-94bee898003e37c365230e3b03547de77cf086c10f8f6548676fcfacfbb677a3
-5f809537e776109eefefe8ddac49c01335922a167d65d65ca6e9d9b1f5129d40
-b9d4feb07ae40511ee4f5fa2133d6145855975324f4198c06394d4509fc889a9
-c88177619b53a409c4a2bb564b9cd367fb862ff1c8e1523fbc72c08d8d244b06
-a7ec372c7bc4e56b7a01a9313e0fe79042aa834d1702978013d0b48cec59e5b2
-74d156351c619e58123de58ca78a6058c34f0e66af34e997f7928a5f260c8c18
-72f40c8a4a59b83ca58a8855b21afe2d515c33678695416ea6f2e4794c9028db
-0b33d907f327d648ef051b6c82dabe518bd87555555aa12d58de8f1225f6fbb2
-f09654c9320c4a405cdf1282793f106bc74a2a6edf32790c6d4dc683af2ad7c6
-e47be019939988c57ebc2d7f806702b2b69791795544fd3f693daf522aaf716f
-9a3006c12c1e4367404681d95ef5aea86c5fc06094f3bda6a729705e9f847163
-13e62cd41a05b40b653897959bca881be39b0f74cd1417612bbeb7fe250dd2fe
-a72e6088bc8dbcef40605193d57362437e1dbc0ce966669b19611cc399c5be3c
-157c0a524ba75d381ce8140a0c9a1a5b4a41d87c6f9b2d6ac388fac922c1e993
-22713c1f6d4878e47a7679058b6501d85a5e2bf5f5f6393364c7055752102fb5
-2ad5f807f2d1b1efe1a02fd28fbe871aadd4816f75f45b5c64d7d8612e6dbbb4
-3985e1e959c66dfa19933d505f70348ebe12e66ef59c9d16d6ba00e6d272e4c0
-079f5b2fd32eda93a3224f494e266a433cee4e11d1664e655c5cf39798f1c162
-2ca3b2050c95b5a4132d13c1f46d11d81bdb6773a8d35d494fa7ee06c9a326ba
-b45892e1e573767f30cdc07b22aa977f6cd7c9de97a9b6d1b7819bccd35cfd8a
-1607b64bea31d52b3e4266043110f2cf05a74b775eccbd12e417e2c4566b1cad
-3360d36d92bbe623cf8810b229115d33e3d2dcd0d3dcd4bf5f5aa43d60f2f9cc
-14ba26934052ec24385640df486e8daea9600aebccabeac201f2cad21190abeb
-45dba36b0fe2dc0f6c259faf55c23ae9f090eb09626d492612406898533bad10
-e0c2593cc58d75b15c9482ec835d85a43015ae959a28b228ea4322f2560b44a6
-a10a866898fb7ea7b5633680cc6527a5d86f93bdc5eb82893bca93ff6912487f
-0e6af481c895a80d8e3d1327df15cba0484d3d3da8e7926156c3ef71c3b39c4b
-edffdf699de6fb25a0ba90fb72b7a75f2f18ba97393c8da9130c023d79d54ca0
-6d14e0084349bdfc65db6061e385e208b8e2d21f208111ff08d9c5d3b7683c32
-012c598755afe0b1cdcecf171314523507d68bb194678db108ebc7a5fecc3765
-86c94d35d3930a87cf718949c3e6f9af94374f3496ecfc603b122ef758e2888d
-9c03f08e5a4d9350b116c3a699abe2ebc7211d5613af897dfc480c5fcfd81685
-adb8dc31b7960b3ec4be1559010dfdbb6e1530c72b34b773336adc1f4182e53b
-3faed8d9b39bc5e4ea14af5c4aa98aa79764372fa95f1e3567a502224a19eda9
-1fbea42f034a76eee9c89322c0026d201b51cbbc5db39a5e796fdfb13f223dfd
-b011f9601263070775e4aabeca49aeb0c7c27a29074911170ced2ed3001b9984
-7bdbde5b32d04f1664fe45e576d19b125911560a94cf10856df0bae4f191c608
-43dc4efbe2fcb6040caedf1b2f8603feeff1c4a42bd50372092a2db13b428dad
-e87cbbfde0f53fc5890bde7106b66921a9e05246758c031ffa57207a5e9d
+8dc7885899e7927417e5a2d8c474f3ab09c5f3bf55195d1923c2fa2876568e79
+2dab5ad2be18185dba315d8973819474ac57267ae305f8c720ef7e83aee8358f
+f7cd6505859db5f2ed4f087e29bcdb5187c1abc7e739fd13853c0b1ea8ebae84
+1e475eb11b52dd19bd3af3a842efd293d56f2382143cfa674f838e396c1d1e76
+72798f8d5efe573e863b0edab88f4ca1a980f5aff3b198413e4577c994595574
+1cca38c6235166327ea455e9bd13f69c9fd119c7f99b1e773e5af0507eef3692
+dc5e1d2aad8150c23fa5512f69ab6a6dc4a77f3b5413cdff9c6fe0c372f3fd19
+cdc2f09fde5e1447e470ae1aaaf317eae649772a9dc1748b5d2629f6994b4f83
+9a4d3e94ebb289837599eab3e899f255861ad1827a217ec9faa3503c5c2d7fb8
+034b09aaad74cd6a2ada37ead0d63f3706e5550bb231c252ee04ac78a356d9db
+04721503673b1afbd96f729958c18f9c88fb4cfaca59536bba720b479aa5809c
+1025ae558a6c62c21ede46603bc1fe9c043920ca3dd217791a3147db3275d6db
+6384fdd307f2bb5537fe781e1bf2a6644ad05a9eae26578371daa0aca865285c
+bc9805466f2c6a8b2ae11f1d8340e1e103ef26d2faa51afe34381b58f9b78523
+95761dad5f21561a4a4e526e839a4c7076ae29b3b500dc9d04245ced053b4269
+79a95d86ab7f51c243b4357276a016c5da4b475a68791296cf7b890512387bcf
+767080b6707f63fc67ef47bdc190b31ca80de3934fdfd66170505192d064a0a7
+43c8fdb18333ae02a41d2a052de61dc900b567e4683d4cd163b6e91bd0047765
+f366059a012f6e0687ef9341ef890b055498d4a5c820f606d787903e8b16d7b1
+74e87d43e265100c97d360d5b1a8d50761b85c7318f984d41529a1203ae6d2c6
+d6f862d74405a66c919971465ecb1933135d19531f1dd6e7d15184516d7a4073
+31c60171e9ee5eff63621fcf1906bb925a74407740a009307acd9c3d801f5221
+701624742ecb2985f7e62d73d59c2ca607b604ee6d391fc08b6da8547fa60804
+4f59214f8c6587f20a07f05e723b82c017ef2b44bebee2eda99a11b791fad218
+747d7c448e323809bb6ee2e164706d2fd7ae3175463720b5b134456bd1078d8d
+e943c2d1477bb3e7f23e00b2b51d1944447f23b9d205bf96f5aa2b320a8e43cc
+fb002f3a63f6e3402394dd18f5c381ef2a01b1c8747abc2ad1ee987b2775c8dc
+408169b64fee8e49aeba336ac2fdd1d825c51407b695f7f06e98520b0f9a9cf0
+b7b3b9f2270b6b6a4434c214e5013de1977d1f077ed89c8f5316cd95b11a1c11
+052209e52093fd2a4bd64bff9f6613d22de8d5b66daadb0c298d172c04e8f32c
+4a5ca9295024c63916a9e27ac4781192457f38f763ec113c6613191352663d4b
+5e903bcc91feb4b6a2a9ad87d13d487e1a9ad6f91e5c3561ecff77f658d2cf8b
+73580e21787b8fb4ba951c8fd5b23c10e903c251715c94b91db82f5865c8ea9d
+7cf5acf9fe6e6d3c10b1c7f3d00ba2847361a196b78926de9aa0d1bb8b40e74d
+df1a441655aa13996d03b5e9715dcae022893972309ba926b145e8782b0d775f
+a84a97b47662622819c1a86dd5f50e27d175c927a8068190123e6cb1f0cf7fa0
+3e3f77dd8d5c61dff65fd6b8c706b568063b98db7e37fb495a89a675529bc5d9
+7194a61b7880f8de1a38ac5fcda6a12774ccce419a100a62979daedd84ae58f8
+2124cb143ca8c319a40c1108cccb341b3435fbbed0938236ac48f4498c9a99aa
+0cf9f7b096c29096e83b37fdbb7b5737c8c657dad7b946a2a2319405cc7d5473
+7ea310245c233839e15e515c4e724f1f89d0c6834baa269ba7e70a544ce8bdb6
+447e581411d22e080aedef330d150970ac9cb2d95c5112b709f34b7348269004
+7dc936248125be3015f23b868664307861e987d37c597f127ec66c2dc9b9365e
+c572656415ac5d61c6207b56e3f733daf12cb5f096fbd85f9bab892f5bde4ff8
+0f9160fc8391263ac122b396fba8f214a8337fc0fc3497a5adab4c1b69faa9a9
+f960243ab6ab8916fa6eaa024515f5b93e02f8da42ad8aa2eb6b04b8c5fa6fbb
+fac5dead9a3bb56443eb656f4cc00df3d112816266f6fdbf10a527060f9dc23e
+858aceb683d4d8e42fb713eadba60d3031e0ea0cbbf64102413d5af3624741c5
+269cf48e3b19232e17f27376c28cb2f3c995ded1b4495589f82ec63fd0680052
+9ebeead60854b878174a5e5902f8a0172223bf9681099074403e444a661e6bd8
+b6dc20445db97625e071800713f1cafb8d7e2b923d75f2075c2c6d09297aad90
+3370709967309f99be4503ebc7e128fc7de9fd14fa7c6611fffd686f8dade87c
+bbfde0f53fc5890bde7106b66921a9e05246758c031ffa57207a5e9d
 msg3:
 bd32506169b6b0964ce1df726c16ebe95702ced6013e505c90bd7b3f43e0f97b
 418a68428be2e8b155e27ef58372769d1ba3952e1002f26c3c3e4586b0b0a93f
@@ -6579,51 +6645,51 @@ dbbf915b76e78287445e55fbe3ec9eda19d0880274591a719311604e3eeeed64
 cfd6bdf9501cd345d94c02071de2e340611accd291b46f5c603bae11724c8a7f
 c4ecf616e6b036c8292a0485ed0c7c8cb4dac4ca7ccd6e347ef30a63d137146d
 569bea73854c322824d3bb5ef987288d2bc8883137c600a6b912f3327a0c4fc2
-f4f1bbf60efac9f1926534f60fe5a061828555a64c171980fdde4000a6869198
+3e1bf3a1b9b825ffe7ee64488c3323f8681c081b014064ccda0c988fdc75d17b
 msg4:
-1bb5e63bc1d3d66f431cb6d174b6703d953723c921f5cba1d32b63455d0b8acb
-4e3c6330657d38012cbd647cfabebfc2e01a5f63866bc34fd98746dda9a31118
-373e210afd51e7e3bf2424a81a9d838331ea4f04027dc3d9d1d79e7f9ccade2f
-6dc75557755e82281ce895051afde7986e179439ac4c78350f3513871d174500
-55865240b82f920c889d476922b0339599ea7145863448022091db19b207c109
-eff6ef68527a90872bf37df8e5e6b2f2c7f9699f782ed8a2b59c5e7e04ae317d
-fac5bf89140cba50e33260793cfdf772c2b007f138b9c6f4e857a828b6638c94
-202cce94956f0ec9996dde8a1639f826a04bfc16e316c6ca7b2307f0556cfbe5
-505f3b2573e4cd5c7a0e9ece721539e96997e1944288d832bd7ff94da109cd0d
-aa5cbb79d0029747fe034c6cea72e4105be8fc932223c75258f537e5a2cda415
-3c6a373141c4ed3f4d68de998264daee04af415407179bd89752d537e28eae53
-e2171ead8be28c83e93268079a6eeb503073f89cd0aa8722a8609f2069c5dd65
-e29b99d25f2743275fbf20c3082afd26db08b3521101e5057547de15c1d49d30
-5f7e249ef0ce620255e69a7d9c9fadb13d178d0361eda50c0cd4f1b4cc79307c
-0cacf7540dbd8f4b8255fe0a9d1ea8cd2079f90d97727e17cf75f22c7866c7aa
-b337e8813de0dc7ee637c766d7ba7974a223c586097a59884b0fbd2396f25631
-1b2b737bd839287994548793dc43c49ae4b47cf48cee571d2be76dd7c04495c5
-befd9f4b4f5531d0229bfc267a2c2c569323c8737b7e98a29645c0520ec4baa2
-579b6b298b1c45918c2bc28fc25741e86a42d18342a2dc98b02753d6f584829a
-9fef83ac718e5bdef469e01a85a352c4467ddf96addde9bb7af649d1941fc371
-06eaa75fd870a2926dd617fe01cd914294abcbc780b5145abf2f976f757ee04b
-46f32260078a9c9bdcb8ed92a6e8d4b37b65dba28203b226a0d9ecf44488cdda
-cae72469223c4fa41dc05d87a8f762235b159d9186ca789818aeae70b03d4c9b
-7b5c5f4ab85eb56e8002fb54aa5517edc51cc2a7c44c46184b458dc797d26483
-c6f8a896e3ee1e2b8f3666e97178618a2cee85d8a186738f879c115d02f1a366
-a2308312d5525d8c3563d2d2e3125997c047f44c79057089326baccdb0d6f9a5
-af7e5d68ec78f17dfb98276eb34e7dc3089b9439c016fe8ea3e45d6ceae8df82
-3033f202502a5ca295541aec8b8dad0489b8cdaac8604953114a89f8468162f9
-ffa7c1e00fabdf56f4738357f22faf7f3bab1bac998d94ca2a6d8ef6cbb6e24b
-87819ca6241809699ecd1f9697afb275d550c62c14636a2aeee86a2f18d6c885
-abe35e04c695da848931a096b368117ac385dccbb2aa83c75e0328000da4ef31
-3be8c633bf64fe80398c80aadb1aef62c3e5389a0b62555a20479e51804214ca
-d5fedbd307eec8ec9209fbaebf87dd131f68304062a0fbc6cd47d13b77fad015
-305912250fd183704bfb8a5f9c19adb0595f0cc5d1e4acc78ef89b8efb2c3976
-fbc642d5ede5e5636376513b77e4a253db41316241679c8eb926c221777c2fe0
-0b645008be77e103297fe2cb59f648e6e69852bb9dec535ddb12bc593ddb45eb
-0b94cd9a61fe3905128d65336060e31a5175b1a8d344e67c4b93c4a228989e69
+cb1cb3b45a63ce55db4e83d9bf0574cf8eb59931ea66885bcb6102f75d9b0cf9
+051003ee01e7f50de155bff62e6a11855aebc855418f5e08b00ea9be2d88295c
+5c292c435355d2b00ce6a82df0309ba8a6910b05ffaf6a3c0dc94618845419cb
+2cf20bbacafb75f9748eecfb710a558ba8a32dc4b0170468fa5aa24a8200301f
+3b618a19f396a57d2294c0ca1bcb8203a3f7e860392ee16681b3e03b99df9d7a
+a2fce88f63fb840dbb1ae8f1c2b594c522e8ee593a07e767020de998d67dbdb0
+ec9fc67d848f2a0d083a8d49d305cca9c25b7779a585038d19832cf2d32bf62e
+3582d569c65e0a59499f04559812d56cb7009842bf8995769032944118c1642a
+b478a92a2ccee485de5ea21ed5247076fdeb9600b2e959b432ec1ccec0ee1f64
+74c784bead4671a885a3a309bfdea5535c70a794a8470886a03681c53ca247b0
+6b5c2fba2af2e4aa9265d2659caa4bd57b94a9a11c3d7b7e415a6dc6bb5e14bc
+8dfac4aae3228b1ab43193fd480add66b2f1213aedcb012cca79e8b36049e800
+73b1a8648dfa85fbc6812a084246710a55aed2c50f6f4a5fbb2521c91f5d55ea
+9d0acb5584ee044b85ef6f22ae6a32f6076fbe5601fee81bde24de9ff907febe
+d18dc4b91c6ed3370b93b50b3d8d363c79908fadeb981d5ef0ce08b19fd169c7
+ddf5aede1cab4de3e0db857ff89a4c0c47055af6dbd4e0bef5a03a9c5b5348e9
+31f06adeddf36cbf62a056f8268f1e6f0cd4355d334b6395a44628e0a1e9bcef
+af4523bcbdc523d635e1975ca9fb09319c98143501e17bcfa7a5b78083673b81
+c2250ed25badce541a3eacf9f5884dced0aebe6fe77df299054961e08be76459
+e03b443c4019251a37b15146f41bf8e7ff476e6b6fcc03916d950165e1926703
+78869181fa40bff135eedf178a1af534e9d06bc02cd2bc441df2dc6eca4a6136
+a99680f4bd0d351cb29920769f39b5670c97db2b303958f4a8a485f22fdfe9ce
+6c7d7d7fe62391ffe6614eafd6d836c4aa69ec7367ac5ca3302dd588720c641b
+576272e75a527e77944ace252aea53dfd8984f769563e46fd81b95309777f886
+5f93a97279db6c39dd80be2c65cf135c4f5d7e783c264d0a6184c6375c72d549
+a43a61b20a6e0ef30e508b3f7028ffd2321ce874aa0f6ec75abea050a367edcf
+121126a4c42db4cdd7eb2b0752355f28d827db135a9a97d517b5e8bd2c3d3a81
+7644c63244c6071c046f50b3dc36d06b329813c4f80f417cecc884d01575717e
+cf910192643e0e1e0a44eaa459978b8af9bed40a23f0002b602b712848f47b5d
+f92f900720325f638222799eb640fa9d22df6cddafcc3a5f35b7aebe414ef30a
+65e24ef5f270430bc1b9ec73127197e97157dec326af933d685465d164c4bd08
+ca30a33c5a0e1c94c8a9d23eae6d42722439de35a06693094e94934620288b13
+626a32716111ed8e974d3b2c1ce849a39efa0b1dc4274aae79d19ab336e5ef81
+c19cf5b7f48abd68e27d6ea9330342e16b097d76cf7a295defc351901bb51b8d
+8ca23a55fddf9d77054a5c90e8d3a7427050b8e241c7ab5405a99389777da963
+85e3329a2b6c426d350c7c456faa9ee2538dea74258224a333aed1301bdc0e7f
+bda83fc343712282fa8a7ba1b81537e811cc7f49d94a38a9e418b05d804ec474
 msg5:
-12775f7ca2ca2ed02229f577c1da782917f5b2097ff38c76dfc2b2495a106b70
+6b7661ad197c5ffeca74b6df5f4c610cb7937ec826a4171a93ab046b4fe6a579
 
 # Outputs
-key: 449e3dbd30117643ed3bdc78289dbb07c158ec7085f439c508813fff856b8e62
-th: 994569e229cfa9c6c1986b118d688e735bfa33fe013cce858a4a69bb597d81e1
+key: becdf67f3bd5b45f4e8220f448b5605331900913f0e78b604fc343f16a860adc
+th: bffc4aeed477fc8b8fd3352c4127b07b8c5b6ae3a5d9a22af6a20f56e7fac49f
 </pre><a href="#appendix-E.5.1-1" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6638,7 +6704,7 @@ A server that receives the following msg5 raises an AuthenticationError.<a href=
 <div class="alignLeft art-text artwork" id="appendix-E.5.2-2">
 <pre>
 msg5:
-13775f7ca2ca2ed02229f577c1da782917f5b2097ff38c76dfc2b2495a106b70
+6a7661ad197c5ffeca74b6df5f4c610cb7937ec826a4171a93ab046b4fe6a579
 </pre><a href="#appendix-E.5.2-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6659,9 +6725,10 @@ salt:
 U: 636c69656e74
 S: 736572766572
 sid: afa3f8d790ddb09b5ec5b137b3673628
+extra: 6578747261
 public_context:
-00000010afa3f8d790ddb09b5ec5b137b367362800000006636c69656e740000
-0006736572766572
+0010afa3f8d790ddb09b5ec5b137b36736280006636c69656e74000673657276
+657200056578747261
 secret_context:
 client_PRS: 77726f6e672070617373776f7264
 
@@ -6694,193 +6761,192 @@ kem_encaps_eseed:
 # Messages
 reg_msg:
 8e88aecb7ad695567cb7c4b48fc41edcf1cb1adfe1a990a2d33e81aa5de02b59
-0c241042d248feda762712356f02edfdf3a61fa5e4639c6bd779a06f95dc9e36
-d9441116501a2a7cb37ac6727f363e139c5a9e0266ffa18c6fe199db5b936836
-6ca8667ce49612366cb3cdd41af6801922c62614c85e71d1892ea00b0c996c89
-4bc92650c8bad60be704384e1ca63ed4127e5c78d4685d34f316988c235a87a9
-3fca769608c47e64879b2252e2107f1a32560ec99314dc6bf0a27ef5512d9504
-2cb1b9ac240202aaf6ade70842300b88567866f6c03c12771cda83a0b06ba265
-d92a2630c48a29232100b62fb57470f3aa05d067a8eba7bea919663bbbe8905c
-9dda9f12026863064954b1adbf0c4eba705dedb99d9b12417824c5b44a1a41c6
-7caf516b26f1c82c41a278241759a04eff432fc9a323c8a1aa6462b1b9519098
-9229b67ba738176f91a56100448bb310aaaa85784209c1bf0a3c876a6c338840
-c6240df1687047086def12c583a4ac02c00e5243cafa7345b0d32a4d1826abfc
-7e9700816684cfd141799851ab51a3bcf4eace23452716fc535576482df8ac37
-404f0e9234c3413fdc045159a8449d38765e8a051ef7ad51d796e6d860170317
-427536f16b97c468afa93508631c49b20c7862925efed46d3488a8af9c50cf49
-045f83b63b68793a361422ac7db4590fac9113a1c5953f92448d1620e73b6fcb
-d11f04d93aaf648d3839140bb1b34ca53fa0aa5d56c08caf5b4fb25c4c68f41e
-b0fc679e59c610b04092b6b9d71b3923b2a54f1aae94253dec278cd8b852718b
-7e2f38414c506b63a34eb8bc62acfc6a32f75702732eba8b9a83b383eef47e67
-da594a2a6cfcfc88e561822e1caaab03b76298b3e40ab815b7ce72d918960b9c
-583a4fc4628538f8822b2573604b7d108a6037a6361d461661d1056c03c740b0
-c990ac34fce20e99e62d3d92a778f6061fc90c503709d5148b5b74642ec65d20
-762aa6bc8420005c69c7c9bfe9ae5093a2b94b617dd46adcb0c705e1776868a8
-d2e72b5aa11b96405ecaa8887f175dc1f616208ab2537254f2587635177055cc
-cc4840ac316cbc89c2b951c03db371c6fbc112c14520b288ba861414f077cdd1
-23a459a00c88357914223b41f125fac961b4e016d808a8c36cb2503b3def9cc0
-d5e55930799a0f989ae5062aaae04f35a4117030c4eef35647f31a43094d77b3
-009ae30868f37a650b6faf85ad4a600f85f8352dc82a71b72d1d274639563e77
-49c178638943f950bb1088f62a450f7655af903728d3a61ab2ad298c29bfc00a
-7109a6b293b18e3581810508c026b9200b87954200c10c144ebc7fb5161fd7e6
-66bb93cae237ce94a8290b444ea1d5181e792990f4579eab7186ab3d8e98a87e
-014d2ef6cf55f5ace7fc0ab7e0b2c0192c32602e6fa32a773a488b9582479b75
-d72879973286a0d8643f543733971d456c97011a91cb95a2272982f3c6758ba7
-bcc726a9b87670f49478bb46ba7c23c4ac7687eb35814e5c68e852c8bb577ebb
-05303c0a382acc0f6931abe68910ef1a0ade0ca1795bae488349beb700526ccd
-eab462ae059221b9958c664de1079a1dc6006d32ccccd028289c23a68437d663
-7d4bd93857ecce25d67be566221d6cab97d352de3594ecb737d7fbc8519aa4ef
-d0061ad79cf4b5b9003532b43225cfe5ca36713a51d80ae6ec2e2bc09df3b447
-a9db123d9b4a87e2d037a5e892b0cdb57fb2ca5687981dc7918e20a255a6396c
-6579f3c7faa7de35e3d2d43c643792b26774a98ccdba44a8450926b16e0bab2d
+dd5e8d5e69401b6b715233e6d6ba53b6e2e02d8386431025fd19a3503e9d086e
+1f3c624d9bb61c903584b63ce5e7bc28893abe61307fe1287da56166100cc01b
+713ecaaf97b38bc3d5aa3ec3bcc89a772ee502cd307ecfd8810646b94bb501db
+76032c463a46652cddf1c5d302713aa85bd10155e1ca6d854484a36920b6d005
+4f212ac6116a64a0158e680e08475b5505ac1146bff4f1a6166b66b846445ffc
+76908783048420104731e1d9cf3d607b4519395915b9a00669b4f128866b5ccb
+a43c5f929d1ff1a2af88016a085c44bc822fd48f7883172c047de8cb3948055d
+c570cbd8b90d22e5b73be985fc490b1c076dc6d7ba83d50c1f462840165f8bc0
+195ae875eb164f96ac2f4757670f863d0c26939099460e86b88504763ad30b2b
+b096af8778ada7236d612b4ba453882023bcfb5a375aae46d24254315889a394
+e9a707d73c2dd3839723f37b209bbae7a6713cb750ea10803ec3177f610255d4
+04945a532bc34de4b1476a54a80d34954a60a13e594cbe9c5b736b6882b304c4
+cb134a7a293795b314db2a867217d722b64646205036079bf7b1d6f21d91dbb7
+e0e8cbb139bd830708a0f4baf2c339235c3f6d0bbc59402b3530a7ae832f8b75
+b4af1125e5773c108caba64b27b8850a80f913b055b65e473b35ea3efaf7a401
+927959cb15b2211cbd52829d69cd10a79aeb3b0798e959722897adca81ba4592
+9e575e727b2527ab090e04860d6a899e4b47696a25ec9789dcc285f420212175
+9f6e30322ec790f78ba6e3948c120200649a1189d9c12a0a73f4c0ac0822547e
+f96b3223bba72a864bacc6986b5333392089a6126cd74cc7799905d665711196
+0020c38c50b6b308745cb680d6ba8931ebbe77d5793c890654099a9d55befd67
+a340d47f4bd087cd545298995680aabc0e28b6482103d83903ffa4a023518761
+fa9b8dc6aea97c16cc6c9e9f87c4c711757635a6e8c10fcb08c4ea8a226b5279
+112a0c6cb33fa7e2adfce1a36ea13d767b5b18056df6f639b7b6169ac7601d84
+6ae9eb85674585443a9aa2e32b9bd4bb78b842c3d174187a5d9e64a3c2379d5b
+557665405df74a70058975df6c692fc88ced9cb98be4b67015768a595c382201
+abb91f801689b8b202d7087ed31b698788cd5b7892d4e661d2aa8d866a237243
+0e8f657e92f767b5a354b24cc0c48393dcb16f085294c96459a7090aaea79e3c
+fb599c1c42429774b8390a9820b830e6191d446b4847a7299a7ca2ba2d8b3b7e
+1cd3260199538b9a19376025fcd077ccc8559c13b775c3565d66465a3c898be6
+8687c29094b556a95c34233764b33b1f294c392cb44effa5717ff2b57b67a468
+66aa56123aacba72de0a6beb585939727eb8a370fea9a1161496ca111dd094a0
+e2486517fa65b16888c362031fb004ad36a059a285d7b675c2f3b24675251a93
+6f7d6a4dc21cc746fc329ae293f043a526f1c6b6d6367992349ac0b967155f63
+b58e43a16817a48d708c65372484cc95398b1c9cf2fc3b2a2bb63c98991e09c7
+ff463929a479083971f5eb96df5b8dd319a1d26b4d2c2103eaaa2c10b0819345
+c32a11359e604cf3b929703a45b2fc263c4098112372f8c8b53fb011ba460bdd
+a2057a716bbef28fce499d24e0098c017bb7f3c0b2c98caf245fa1e88656788f
+b915453a8a06226a56ccde15f395144260e57a5ee81affb45e7c6bbcd850431c
+bf8e88b6f2e1d16350e538b24bd004fa4184dd15ada1ff315410c93f1020476e
 f327b5ccef0d7c249e8598e02036b8b34dd036da1f0eb79dfdce07bf61d3a5d5
 0006636c69656e740006736572766572
 msg1:
-002017569a58fccd75d6f21eddb82925456a059d457c85961437dce27a478a74
-922a
+70346f7f917a108a19b52c8b7518011681bd366986953c2a5181c7d609ad7b26
 msg2:
-0020a9abfb9fc19621759dee5a46b7a1e32f35eac6747843e30a6fce9840f2da
-fa4a64c317057aa5d78f0a28399dde68292e5aeedda86f6dd10bf8d99fa9048c
-3d663053470ef619888701fff7669a287702ad11a77e37bdaf5fb0391328eae0
-30c3d18be96c5ab10127428c325e30718a6b1bd37bd9f5489b6ef1ce822c6d49
-4822ea7a3ddda729e87e7befc85cdb17681f00cfacd2f197c3c0a06ccfb0efcb
-9356598b0a9b71313427ed21747c1b89c5d87393747441ae49693e1b5872fdd1
-54729c6e6e5d1768e94d75357f666d4e4f3b0be9098b393b953d35e7520fc405
-d2d8ad389c41df51746e016f01af3a6fe8a69368184c250b993faaae22550e2e
-d56ef19c34def9b630f9366c202264fd8c5c2fea269d6b1743295d539a97c95f
-3a4e94910f471f995392ddc20fae25314ffd90d30038259c7cb1eff6a3f59ce7
-a35e2020f3e473b855bbb02933892a0aea35db625c8f513be772d96367026ff8
-c35775918c110ddf0f193f2ef6afcef4c7c43d61f033d81e1822264536c3aba0
-f92590d4c35f5787da505d885f9144c7aa6547220db4a62ee37bf938b7d64bfa
-cd260bdaad6e7fec71608c63dc0b36bf3e20bfa76f557eadf2dea719b7a56731
-1aa8bf6251eac6d8375144c4758e07f7854a200bc34bf532b2febc2d6b6f7692
-37431dd3e7eee404a0fa3cffbd3429074bebb86952a397ce91705e8c9f5c17c2
-3026d31eded82a05e1d18bced9e565e97595573bccaa39e7d23b0b9688b8fea2
-bf2f1298502523bffea5a5e8a0cabac95c6b410f1f422e25de99314fb724190c
-bcc114ab3e2b0fbe9d23c0096d4f4c86fd315b810d552b11023918f6b5af1cb6
-413871601eb6079f9664bdf5f264ab80a25e2823e10f2d3853b6dcbf725a26bc
-5841b77d0950788fe7a776ac2fe44fa215e7d6ea1159df846a422ea90a61daaf
-605f2fe3f0b5d9ed58677fa2d37b7b7170279f5069ee947d0d0ebeb5da005db5
-1d3a2a3c3ddbff173be70b891156533789d0a4e2c9aa2fe9f1724ba53ba8d146
-d916e7c05009245fa3771fe1d26103035174745933314e4ccae142975df0d8b4
-7cdb9a7612fb71c798f2bc7afd3973cc965ee4a0a58bfe55ab04a04490710dba
-dadb167c4d9340a8b5ae8b1facd6d9397d58f86aa15e0644748a82e3e036c782
-734fd0d389c6840c4b71e3858595d92f4ce0f46ffd1012ab7d11eb8dd880e3b4
-e595fcdd2793f97d18ab5e004b8d2de8a626a49d82a00d719ada3e34925c131c
-0a58787d36624a0c49204f5176af202a521391bad2958a6967e2a16e570dc489
-58110027e20fa9d97c59eea9daa4ec90ea5c40e6eeaeec220c220b478b751d66
-103eac8e524ffc5241c3499a711c647d708c7f916586d466e4920ee31f2c492e
-1bacde9e8089666f4e9968414078f6ce4af883db3d5ff9aa95f5bfc51bcddb26
-77a491d3c31f672db8d2cdb192ac996726b447d01532205a4e4fee870da086f8
-dc94d0c561651d921b99cf911d3de928a17013b65263f7f5939fdd8405a032e4
-abaee6d16e7ec3f3ac3b1e1229614c386bc6f4d8d33a201eb7ba8f179b52a318
-bfcf6457b6a12a261e4660e1dbe9cc75babe31c060ff90b946f0df9a983d7c95
-6d529a243731c42f996a0fbb713743f07020b36cdb18ea33a1448ece28396748
-eb8d12eb5bd06575787c45c81c413ee21a687c9ce90343fc34c401af20184e44
-b47da8564ef9259e536f976b43a63282d47587ab1623c5e50a02e107c2e406e9
-8aff9f68e117d5a1a0edb7251e450604a155ba6e9921d7e447a8a385fdc9b732
-da195204e6480a13ca4851ee444afbedc2d62f07af96c60f977116aa8f155ece
-47260dd93809d5d45e3901a74a4221cea9a8e7748d9ae6aabc69d5a1d536cc96
-771d26d1eeb34778be271191aee52eef58b154f0703c96526750836993b4a0c4
-9b0ec53a5687bd5462c1b7436580859f3c5a59edbf24a4b4449748b9f07a3695
-41734eccb82a684b91d63787f8b6dcec5cb02d8e3418fe415ebb407ccae9a649
-5d0881118a0dd55206a1db90343b9ac39c93b99bcd663461f52d91bd196881ca
-17915556f3e2122361ee93f6f8eb3e33f57d49852532b97dc6ce9bd321d0034f
-5f63e965831cf1a561cf79d4bec917803aa722320ce4e6b1eae254a5aab36362
-ddb2950100cfaf87cdcbd9407d541ab73d3e3e8928f801d7d56b83c9f108b3fe
-d85299acabafa1e28fa67bd509d598bdb9b14fe779f0395d21aa07c40cfc69ca
-d1c9bfe1c2588c3f61e13889a7c359745b5e533e821797ca91366cdb145a789f
-45d3abcb0e0e98ad92c29ddaed44f57070797087004db1c0187e65a0a32a3f10
-708cb3d810dc311e836da7847b73aa6e8b49b1a5e19c12934da8f40d41b0
+e388f143b183237429bd461388a15ac92424069ad2cba282c14e669a070b3c26
+a4ffee4e516adf59196e80f9e69378345c333f8d3a29113f4bac9c602fd7039d
+724b0db43db8204978281f83a5da4ff685201503416b702cd335afd84b81b348
+cc1c88a00e3a6daad844fedb61de7a3c5ef2f553855b85327b55d9063ddac0c8
+81750a53937db50d912a3774ae61b721d2a9f9c76402ab4067c9fd0b4e262862
+bead5ee6148eab8b8c0bba4efc23da9192d68bd8609c3ff27c7334d2d3bd21ab
+561813257f71f7d19ac6ad13c898ba358ad83c81083ca90a69d29ac892e278f7
+b50d6d0f852b04d110d8314255e2afacd1a4baa75689e7b033c0047e1641c78b
+1c20f99f22aaa62bb0f443719ef7b24b10d6a91794e05a967eb94f8195bbb396
+c8ab4495edbe2e3c006bd979a39edffa2bfd28df7cc17230e3e9167d8338b501
+5d41b8f0c83aa2e834c58194a12ec364f766ab84f4ddcf4cde58b3c0c7204c01
+fc8f4a754458d7aed9cb6c60187cdbb4b52483ad3e6a8e161ca898ba7d49c722
+311e2629701c3fb7966fbb0b48b66d4718799e5ec78108a117ab883565ceb6bd
+1772f955ff677d8ead445ef31071ea459386a0a22d063e2ada5ac864bff2b025
+7672b81924773431831d6494eba13b1b204a9b29b46f23c9b2ffbd125c5e5d29
+22498cf96113134d308488053bc06bb29e9ec81d2f1c8399af831fb13ba67a21
+4e55efacb07ef13c9f9853cadf913cea5164f90e5d58e2527fa5725f81e5e7c0
+1aed5e97193f0465df37042e994828b0d2a4c21a88c0685bec4b6719ebb42568
+8c8fce0cec89c152b50ca2f5fcc6d1a6b1fe2702204ed4836ca7bd3be80aeca0
+f5906d2eb09e27417533fa4a2a8172ee0226b201b42a9a15030c5ceeca13b9e7
+91523572618d96b4dc0da6942b942c3fc03a9f0ed8aeed796e73059c2b4d1652
+6af4502a11028ad16230d5932232641545069064726aab1753f81ac76ba3c90d
+2605bbd66198fcff364ea5394338da54227c87a8be5a60e3ec430a4cbe116efc
+ef94a9a8f005338b9006d3f02403b1666d5407a1a74df19b543770c61bf1dffa
+482255522273bc50509c5c9fb06778281459285e85bf655a7468bb8ec63b7dcd
+c57fa9cf65c0379caec0c07dfe826e9bd33b5c3b08ea5546b0b07ef2421a7aeb
+6057c7d0283c003397d120c4c039cf7cc0ee86cc7e3d68801be71197e9fc4339
+aec66811e78e9e745dc1707881eeb97c01a70db3c848ee034f1e41d18fe82bca
+9d39e5fc7db51955b273714ed3d9e52da704822742cb0e4f91b4645478ddb106
+a28f7c9deb0f6bdc3b390c9642b926b5cd6184f2dd2eca10bf7f7e98e263617e
+92c62c0a54b10e12248454d74c826eb7245ecb4f3db7505695c61b044c387f44
+179b4f7f6b65cdc1baf7e25b37d7a605347465a1ee1a8cc344a5d68893262990
+f5e4f319ac0531f87bd635a97056eec304156039cead6e411c334ee0ff1daff5
+6d6f00f818613294d193e4b4efbf1ea491e834cc2e13f7854d2b375869db9c10
+b2b0a2b92b467ac564085d3c510051e374b613727fe7e06144e277f833c2c38a
+a2306e562052170e739bcb0032e084ed7fda3fc2b929c3ffed70aea76b6f95d9
+31f6a2de9944a0af526f52486c87fda54c0333d4df5940e2c2a6da5474e94a36
+cecf695ea59adbb300c133b4c7ebb150b82970ea211524a90e64ec29bb34406c
+c15f64f5a7ff66cc35c682f499bdea0ae16d09a403646640704ed81b61e3c54f
+b4c679572fe20887575208b194a0116f5398d2b756a10b3f45a598cea7cdef23
+5a3ddc9b048f55879caae99731d90bb90fa22970c2e9a69f19756d1e394d84da
+f7416b1f85761a954c2514876bd9962946b265f678b67c4f3b0162b53d774a26
+f1b08948dbcb4571b45941f57ad0541c7fc1d4f498495e3718d6a3e31cceba58
+9210d9a75e93dd399d30e2d6a49ad0ba08067d862d3fcc5b1d53958ec5bb636e
+1a5ffc2015017069ec16db47e917b7f50f3183b2e22c5bf920ea7613fca07700
+4b789a5c959c750dfa570a1df82a2f4aba03a962c6d5264f48c0b21c3796fab6
+9d8eb00beb81155c7c67b1dcd8d4f5414f2643db01e522ca3e926d50b75dbad8
+f4ca865cfed341a929c5d266141f08916bf8a529c4c620e92ae16301dab3d827
+ba5f92caac50c4e2fff55b9db7e4930a9f5ee76811c05f1ec8e3665b72d06cf5
+e574cd8b53ad689b1b80d7d18c9e9223513da3cb74bc675299f9554c1fda5d57
+a457e16434eb83a8b772d5434804110a55ea9b2b49d8461bac0d0640d8e5045f
+11c9c201754ac03f4c435bd8f1a5cf541ddee8ba7b888c5006919a2f3f10708c
+b3d810dc311e836da7847b73aa6e8b49b1a5e19c12934da8f40d41b0
 msg3:
-0222620f0b6a82cb22d7ee867ef533c4188a847f5336e7a55bd8699d0dd7cb5d
-0859d81ecbe1716987673fd24af1848343aeefe7362bc708be0074574d7d623b
-7cf6e288b3acddff9663e56077d5e37c012073f38dcb2140da4b24178c85db18
-269d84afa9dd4a6a504965814867386ff199f4583ec9f4e3d80be0cedf866fdd
-5cd8f5fd8308f57bc19e3dcc88c99ad2898f7523da25d8f8de198d672b9a85cf
-4ca371dff0e82345d4ff706b79e11bd1a51a3dbc7178eff11559eb3afbdda51c
-23d675ef0d62c8ea1a7acc8c5d2f63671795834625484ee43d4641806490659b
-305d1832ddad26e4210677cb627d71b8563b02031221e1ab0eee96f033433ce6
-fd792e0a97d8c0371268b071ac9fd2ac5c9978090dee39f2328f6058d663a006
-ac4dca25f1b8e68e8cd5ac833aac88f8e85de03c184e4859794823999fec236c
-b2e73c1f25a3c6a478a737147b9e72ae3f1c3612d4bc58dd55a4678a87e1d350
-5b910d2eb3c2dd143f56304cc71fedc861a6495f244bebf72f763e63b6910553
-d66c277e369803c84a6daa92c8d6526a22f635e5ddd61052e9facd0cee429cc9
-24ff0d6cfe8553948d77ec2f0d1e87f9ef8f809f83fb16cda54b83a8685a2d57
-c3d7d9dedfd4cced48c72415dda6282e297eaee6394662bb72351c5b9c820661
-9123cfbb0922f358370a3783c2acc5d30e8b2af1cb57d32852bbbc7b101d5bd6
-4fec7e0dd02418f910b2b20b989d6aec711d298034e5722547d29ce21506a8f3
-ab96457f6affb2ed9a8ecaa19e9c7a1bf60e8ce47ed66de5dd053f21f6c7ebb7
-3a138e286f034a1f8fc2ccff4e7e8743e674320521414cdd52266ed2bbb6d3a2
-16e49757dd414fa5e88df9c6733e6124d3a8649af056ad0a2598eafdf335fc92
-cefef3693bf232dcdcbb0f38958d7d201b70d7c1ed6ce1ffa8a6ef28b49bb2f0
-1d20455273e008fc6cef815f3d691a7d857d26c1befb1c5c84c13c047ee3a35e
-335b4646d5ec9d2894d416e293b16ad65a79b125444776ae4c99437a59eef4a7
-122b6a71354ff14558a9ccbdd81381cefc5c8fc272a6de18e7424153a049d263
-34c3dac1d50c22b1c1c340ec0758e4c05e073c53276a8af42191e962653cd25b
-488b1b851db65d96c690353e4b21487488ec192ba1f5c966c9279fe60bd4316b
-8a972cb978de9853816a60fb31f0216d7a070f7d99cb947145748f8b8c3c2417
-0dabee55bc85a11f100dc8a3b5914c3f1da3d3bcda884feb7e52b8e4470a72f1
-b553c74170db20bd453f7afd0b410da9eb3ffd5d5bcd41e1a0680c5e2ce04285
-12a0c553e9731ba1bf46a9666a50ee6b39cb312f6d816334b6a997c58d3b9756
-39c7d5d73fd491f0f6fc8e1c4038b35aa094e4d6db15d831e57a27b9db0b715d
-e0ea2491b93770619fdcd2de3f32c83205869e08d5ebc6e0b4970fd96359e0e1
-9f83175d8429db7178cd6c3ffaa6ed5fe102c665a9d17728a7388152102d0f55
-ff8e01a4d01c0ae6e9b197778962c09f127cc06bd0a43161b03771536bd91f4e
-01419f6ef595aee864b63fdc22715c3ff72fa37d0aef8bf8bc1c8d7c5c1b8960
-f1596168db6b46124f68dfc9ace13d4a57389475b25772dd893e639a65d0d7e9
-5a87c141dc545b1ab7b76c5b3da9a57c580e300f2bc223d009c1e2792b1d4a26
-ccec5c086970a072caf3965ee478e4274a06ec9c7fa24796f20f877f18968def
-9dd1d85f1d324223537a5ecb82182c43bad6aefed1a6aaeb7261ef79afd94a09
-bc3c7e0766274daba7346ec7633b45a47613afd30312927244e6e02d0b67f2c3
-e67aafa78314495579f4ce619672d7a30aabd8d5128ba781a02b2701a2906ce5
-23c2bfd3b94c3cc869e7b7ad72c340776fdab9b65c201b8542514c582f00cc1e
-1f2964cbe89f8dd024be7d891d9ccd990e763458dcac8e9e2d0c5dee2e98c895
-f11a7b4866b8ed5a16522bd58f8119b0225181f6aeb42ce7164320b8684ebf3b
-94477d781644e2164f264905850bfe41b22a2b59dab27eaa42b71467294ac42c
-6e6041c10b4062b4c5210be2b6a2b6f63632bb110a506f3d9d6445e5eb42ef43
-f51cc223e3cb6edf305516e638269036982925236a1db43df8b491181eea0c2a
-ccf15dda6adefce41b1135efd429b7ab2e8098cba4914bd2b72bd4fdca0033eb
-b0f6878a0cf84f1216950b00f0bdd11ac4f6efeb4e2d4e8630d0a1fb8c67f9ba
-c26dca600343a086f5b1f838d7ce206d5fe1128bc6983444b368161d0d74bc5d
+05adab16a90c2bd0a6b41369df686979450012921c9c80261b7b6861cf90adad
+d7761b2417eb2883022978a9a534121901fdbf97297daffe202d7b98446d2e97
+3d97b0ddb19bcc956e2d9bb0662e58acddb2ece0c2c98d1fa735d96d6e52fff3
+d3ab0424908523d64cf0bc1e6f8bb68bcedd76b8c546d368a1d8e6b5b120578c
+06db0e36439bdd35f881445e5504093f3d90e6c8a2ee75ab60c8517fbb28e575
+1d361704bd7363c3cba7ee38e32ae95d17e131d912edd9bae089fe24328ff432
+831eb85e6dee566e8af47f4286897ee7cbfe17fd990aaf7ce5c8ee85b6eb2e3f
+26af0be9b33f0bd55c35ecf121a5c015306fd61353aee0b055dacc55f56532df
+7d6dddb8dcdb52f0efca476906798b9f8834c7249e522f71c3200e5fc7dea6c7
+24202f02cc0aa8e2d5304a8aa711984bd8605402f8664af933185446a80242be
+b188b741ec40704193dc5f73c1db17dfa15dc797943abd27533e415ad5e65a45
+6cf2b300b4e0bd41a7c35ba69efa092c071a6ae4042e7db1266ce293cd4ebd0f
+d881275628893bc311543be83eee18c5c1ca985bce458849ee8c4eeab6eabbe1
+c37a927f0711e64aa3426eaebf0b3d38d2716683c1376a75a3185f61e9aaff72
+248cc7bebad351ab85aa5d7625a35d16a729cfb46a1d7478be7c75e6843dfe29
+b02c67c53ad9f79978e27f3a8b8fbc3b34e517327787cfda759e11d7bdf3ce3d
+eebf6822b84ffb309a31772898957533c6a3a13e4a61481dbb36ce0de0935c34
+39f998224b370c36a8cad85fe243e7d29ca6cc8b91f2d531eee02720db62178c
+2a470376bbaa6bd2415696f64678234a232ab64889ee68fdfd21b6679eaedd34
+85fa95cd1a6e98445be541ba862c849cd2e5698daa28ee5c9dad80ec0ddbd74f
+d048510a2c5c36c7ee64e76b5b061dca95756ea557b1c3b2cd99feb12617a3b5
+06ace0ff561235c5e89680a2e9feffb1627a806dcad0a46a70ca98ec813deb6d
+d6ca86100e0ecfeeccd0f7e12ee86d355f9fd316cb25bdeeec0c3dada05f222f
+c6ec1b7218505418175a376b79b0e1a374064b0802fe708caa1da48099e84ac5
+780298e52d1b840f2db2371995c733debfb9ff175bc2eb3991e2fc4655df40ac
+1104962439adf2eb78ae4c993f0f50ca7e3a9c6348469747d753e3efd2b27eef
+fafd26e9af7e85b42e99f5cd22dd5f2015d1bd7e5cf14a4cd1dcdd3758d25bb2
+13317a202d015c5c122398e597520f645f573f1f6a31dce21cd70e1186b11a4c
+e94a98da33636c483b600810f6058d7b1443367ec55dc0efa6e675748f384e89
+ea37722e4d0a92b043a36484702481b9fb64ec4aff8add87350953697513e33e
+d066991179df1667909825f539eb6698e2348822f115add9da9d71bb9b924141
+34c276a8874db859eda5c8bfc47ef11b303b0f95970b79a1ad2ab985c14ff640
+da579134ed1e69847e0e1b352563ef510a80d6fe50bbf8353bec5c534dcf342e
+7e6ee4ff6cc175fd8709d2aff3b2ebeece1d0eb73d08091861f6a32046f55d21
+d7edeb627091f7c98c11194d79cfb43631ea455f0af4d11a42eb23c0d87ceedc
+1e3cacd1a1f2120223a1168a24cdfdfc94fd2e31ac7ad13a95f92b97a0492010
+6d9456bf22058fbb0fe946a1a922f9afd0836433948da956951865cb751acc5d
+edd4f0e40598cfb6d1bb8363f425af1997df44341ce3bb1ee9d3600520fcd87d
+2d495cd293cfe8e321200c8c89f5b44bb75398528bc90e3bae45e4d6ad7f8d00
+806200f20e2ed6270e8f9e33457255da862f336a6f0e2f3243880d20e0f46172
+2568e6524361b9c0ea017da09d7c6c0a08b24235c8fd6b19e4ba6cc4314f35ff
+6e273ff488cb3fbeba89e94af90c2518a86ba5a27df6bdd93f7751a7d2db1a00
+379640a35badfd2693a272d0df3694485f6c5b43af8a8409caaa8c5cc7e3c933
+bd3a7ea7cc0863ce4d7e26c9a9ad6dab6bbf1c3d6d91e8e74dc764f5f92de34e
+fa067ff5d8c161ae32b4bf904bdaa188219b36bcd9892f436759d01ccf55a713
+f3c4f0b0f3a3ec19eff893d9f9ac0e7b2d6b9a27bde0db749cbff7373ce15a79
+610cf402a672f05c128a3c5df24b23d67e34381acf7b4ee1fbad9c91558b4bd9
+9f576e7414b9573898c9475ad17f5e474b21f46cdb637605854271d74921dbaa
+e2ca5cc945a7eb130de3a4ec489bc6d66d522d7974077aa4448dcb0373e7f871
+3271c5d1871eb25bdc8e104f11ebf7ec5a47e1eb6b03f6799f20453bcc92cc5b
 msg4:
-c8d895faccb6ef3998061b5806238a1579d75d761d6dd7e055dc44022d3fa210
-d7ce73271f1631f9f31ec3d0c4f64bd99beab082b0bc6d13ffee76d06dfa66ea
-f2ab412c4111413fbd54305f1bd52f214d4d081cb11e303cdfd80fb2e157c1a1
-51dbff1ae9b7b46c274ff7d5a3b294216e53710341db703b3058daf841311c76
-8105430496b252a96ce76dc9f76eb554e938ad31443363be3f7bcc9be4426b10
-cc63a380dadd12769cd740b4590812efcd53347e7dfe6d7eee3a412cb4bec68a
-7e572256cec39273d8cd5968997b688c83a0e9b59e8309c383b5781004f9aa6d
-7d19b6cc326ead21727763ef6980666ab23d1987971a531ace62f497d285df5a
-cf502eddccb5af6beb11067345bf32331febc9f0f7cddb8f983b701933436188
-f784b2318d0fbdf04074a3e36e235571956ec304a74ede784fa16c33ccd265b2
-ca1bbfaba57276be9dd483de39e48ee8f01977faeac41071ee2dd4bff5e00e4b
-222a699bdc162a85e020f794da6f732874148975f9bcfd9d6561096df232c3f6
-95c3f4736ef7c467f9009479f3b6be84a0421b44c34ab319e3d6ca54d026e46e
-cd8b3ebd7e647db433b8aa0ba900916f611397a4055eccfd99c9b4bd1fc3263c
-997a78115bf872b6a8f6e4c842d22c730668dfa584d8d2bedfbf35a640f34f94
-d11cefe53fdd045bebc38baa173c6627ea70bfac4c26b5b2085505ad38f0b4e5
-d6ddce0f20aa504eb8489c4e6ad1e8b9da1dcef8fd920255c406c9efd87354c4
-f09279820559ed1e0b545dd0dd10e8548583dcd0dab9568a52789f4ef278120e
-318a1d70bc55c03b5d33ca856dfb5efaf919237336530b2b2791cdba79d6f740
-c4bc64b6489ef0d97a711da1e482dbb5d87ac96032a6feb6fec9d7e8aa4f4150
-7be92e8d5b171268e938b70331e5877f9bfaedf8de227eb1f67171abf5167455
-292c12e71bf21314ce1870ca8e62768143d359d1799a14876269085aa89a3139
-756fa69a438346caaddeb5cbaf27cbf6967eea27d602dabb65a88aea0a65a3bb
-dbba31b3aeedc3e89324ba7d60d44434c2e7e49b20fc6832fe7c4d782fb20966
-7e52965467c47514e671a2c95b9548935bc2efe670e06bf4091db65772e81efb
-364df9fd4bdc3283c859eff3c8b218dfea374487cf79e601d96f6bc3c7a10e12
-32738297c33d6fd46b281f413e3261c6e8908ea58f3707a27b6ea4d900b06180
-544af0cba33df6fe90ba3aa9a0052cd676c8acf6cc74251b23126a97c5753d32
-ee17e182551ca0492d98877678ae6660f85ed78f614889910578f17a84ad0f51
-5eb3fd13d8a9c1d0f00223df2ed9f24628c83188c5dcf99c7b84fb86d9020036
-0c0603b3a614e80a3809d44ce8499e2e89500e8dedb3bb9950b300cf47b82773
-3a067801fb0be79a94b6ccdfbbca2117e23ca7497e75b9253f096a4cc1066eb8
-4bc0858dbb01013dc1d934fc2a4c0ce931bb8e092c93e6056462be5da285d096
-f6f1f2683cb2a04c003935530897d789485fc3bc8a8a353746322317027a0cc9
-f89ef189fbdf15e970d570b057f71b99e6347f5f8f991aa9e926d55447856959
-745d7bbc5e76703616b982109788e257120774ca6aa997346cf05b57ca4bff05
-4464e92b6f00f62c62818dc7f35f83d0b3bc0fad63380e1ae896c323c0cc9feb
+839b8a6a142169bc74120e384921c1e63a0280b7750c79fce425a7f550f7e7ff
+017e7abd2e66c6d692f83857271d7d599e92a3d6fa16847d2bf7fcc0c0d8b791
+feb88c81cf838c53a2fa8b73569a6c67a3ada5388f5f017096fc657001d8229f
+8298637795f52925361ecff2167811a04c0bc0dfe3e7b866cff3b6869f6a29a3
+4199804255e1e04e892f7306ac4c981418bc6051d80058f8fe1093d346175a27
+2d795c993317c90136d8f37188b7f07c181946fe8aff389af727eb726e567e2b
+9b3d56ed1ec0b1c0d2f3e37933722fb2a8aff5f789e5213bb901c2aba8e854fe
+778d8c9bd061b08937670dea9b709965288ca18c51a24a4c5d431bf048de0ed0
+289bf76a47f81a826ca5bf1844dddc93fdf935cb75b5776d6eced3599048dc71
+04d16608b17b9d12939f08567d4f52c757deb5cc843ae768d0e1acb5d1e678be
+efba942faead1103021cd5bb7413a8c59f6e6ebd60708599d4aec04a8bda60f9
+25360dd32b6be546bfa6182e170bff945de680b8fda7cb7cb2daf2f68a8d5de1
+b916f049a48544c8a65b674d9fbe137d403be356f24c4a122daed027d483587b
+2cb4ed8e87ed304e18e282a271285bc7c808b492706e4b3073af40fdcc88d16e
+83ff6d7f47411f6abed20df91276fb11da0b520cb3595ae27f17ea13f7896008
+a377741cd7cac313179314bbda8baa431011e20bd3cde2e396ff66868f4c9554
+77b9cdff559ea922df556f8b3d84d1ee389d4f81267696e4bdb6cf85fc4ad976
+b9e8fe14272bb2ed8cd0520ffb9b1ea2b0c0c4f3811b07d9864ea0fdca5547ad
+b089d01b867bc125cb255ef74ee9676f2ff2f525e4ae11297f6049aba9edcec9
+13791fdfb1e6b5b95e4d99e454652d8d8e33ef8ea3fc903414449c57ff8d7ab1
+df44bbb837ce0d339118893e307832e2ff1daca6b52cc20c27b9e6c878c76177
+1ffc73c3c550f62fd28618416d1d550023c00473717e0746253fc534044a0855
+90b018744e54bc3d4e559b30e08c90b43f6a6dc003fad24b591b879e14f277a7
+bc117bb4602b98320051544e9fc49bea200933ed6d98fe768b2ca4c02e71adba
+e50a5d7f138c7442c73e25ec8b46815a5084bb1d8af221ccb81f0bbbd70e469f
+88c1311a35bb441a12906498b9c5ac0007b34a082dc6855930df1203eab4a40d
+88cb5040660a98ea26ea466d4f8ea9d10c9988904be325c81ad3305a95550eed
+0a9913de285febdd163c861897b635909ebb1d47deab30ca6bae061a473449a8
+c6664a6915a791a1affa35140b8768cebc46f1fe3bdd749bae1d3cdc81cbbdaf
+d32752e6f8d22bc53a741cb58725e0257629c4e0a15a27e86231c439053e476a
+a8152bd53c800e25b01e68e388aad39d5c987962400b317502ba778a80b59f17
+60a441bfdf31ab1cc112e67f4a31025de15d62a83d1f680e57879b36acb78f16
+13ed68839a6c0411a379fc96e8e839c81e1a0996811666714d16337f1d69e827
+f49aad4c63393881e97f4fd58614547dd05f0ea2c5762696fb4544ea22410205
+866321ec94bb79dbf325d0518adf249ed71bd2ba4265468fbfe3492a88ee8b7e
+ba1724976961dff22dcf80bb5ac25abb6510db7e5c210d3ba4443d6df3f16754
+6e92f71657df16ac1af4cd2780646bc8d3c4bc387446c5b0ee74e17b3e4e1609
 
 # Error
 AuthenticationError, raised by the client on receipt of msg4
@@ -6898,8 +6964,7 @@ AuthenticationError, raised by the client on receipt of msg4
 <div class="alignLeft art-text artwork" id="appendix-E.5.4-2">
 <pre>
 msg1:
-0020000000000000000000000000000000000000000000000000000000000000
-0000
+0000000000000000000000000000000000000000000000000000000000000000
 </pre><a href="#appendix-E.5.4-2" class="pilcrow">¶</a>
 </div>
 </section>
