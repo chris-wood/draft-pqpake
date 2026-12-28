@@ -2716,7 +2716,7 @@ The first Nv bytes of the KSF output are denoted v, which makes up the first par
 The remaining Nsec bytes, which we call pw_secret, are combined with reg_secret, a secret random value generated at registration, to derive a KEM key pair.
 The public key of this key pair and reg_secret are the second and third parts of the verifier.
 This KEM does not have to be a BUA-sKEM.
-The client also derives an export key from pw_secret and reg_secret (<a href="#export-key" class="auto internal xref">Section 11.6</a>), which the server does not learn.<a href="#section-8.1-2" class="pilcrow">¶</a></p>
+The client also derives an export secret from pw_secret and reg_secret (<a href="#export-key" class="auto internal xref">Section 11.6</a>), which the server does not learn.<a href="#section-8.1-2" class="pilcrow">¶</a></p>
 <p id="section-8.1-3">In each session, the client and server first run the symmetric PAKE with v instead of the PRS, yielding session key SK and transcript hash th.
 The server then uses SK, th, the KEM public key pk, and reg_secret to challenge the client to prove knowledge of pw_secret (<a href="#pwconf" class="auto internal xref">Section 8.1.2</a>).
 Password confirmation relies on SK for confidentiality, so it cannot be used as a standalone protocol and <span class="bcp14">SHOULD NOT</span> be used outside of this transformation.<a href="#section-8.1-3" class="pilcrow">¶</a></p>
@@ -2771,7 +2771,7 @@ Password confirmation relies on SK for confidentiality, so it cannot be used as 
                 <text x="128" y="260">th,</text>
                 <text x="360" y="260">server_key,</text>
                 <text x="420" y="260">th</text>
-                <text x="60" y="276">export_key</text>
+                <text x="72" y="276">export_secret</text>
               </g>
             </svg><a href="#section-8.1-4.1" class="pilcrow">¶</a>
 </div>
@@ -2844,30 +2844,56 @@ def DeriveKEMSeed(pw_secret, reg_secret):
   return kem_seed
 </pre><a href="#section-8.1.1.1-4" class="pilcrow">¶</a>
 </div>
-<p id="section-8.1.1.1-5">The export key (<a href="#export-key" class="auto internal xref">Section 11.6</a>) is derived from pw_secret and reg_secret as follows:<a href="#section-8.1.1.1-5" class="pilcrow">¶</a></p>
+<p id="section-8.1.1.1-5">The client's export secret (<a href="#export-key" class="auto internal xref">Section 11.6</a>) is derived from pw_secret and reg_secret as follows:<a href="#section-8.1.1.1-5" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-8.1.1.1-6">
 <pre>
-DeriveExportKey
+DeriveExportSecret
 
 Input:
 - pw_secret, a password-derived secret, a byte string of Nsec bytes
 - reg_secret, a secret random value of 32 bytes
 
 Output:
-- export_key, the client's export key, a byte string of Nkey bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def DeriveExportKey(pw_secret, reg_secret):
-  prk = KDF.Extract(pw_secret, DST || "ExportKey" || reg_secret)
-  export_key = KDF.Expand(prk, DST || "export_key", Nkey)
-  return export_key
+def DeriveExportSecret(pw_secret, reg_secret):
+  export_salt = KDF.Expand(reg_secret, DST || "ExportKey", KDF.Nx)
+  export_secret = KDF.Extract(export_salt, pw_secret)
+  return export_secret
 </pre><a href="#section-8.1.1.1-6" class="pilcrow">¶</a>
 </div>
-<p id="section-8.1.1.1-7">To derive the verifier (v, pk, reg_secret), along with the client's export key, we use the following function:<a href="#section-8.1.1.1-7" class="pilcrow">¶</a></p>
+<p id="section-8.1.1.1-7">Applications do not use export_secret directly. They derive keys from it with Export,
+which, like the exporter of TLS 1.3 (<span><a href="https://rfc-editor.org/rfc/rfc8446#section-7.5" class="relref">Section 7.5</a> of [<a href="#RFC8446" class="cite xref">RFC8446</a>]</span>), takes a label, a context,
+and an output length:<a href="#section-8.1.1.1-7" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-8.1.1.1-8">
+<pre>
+Export
+
+Input:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+- label, a byte string that identifies the use of the exported key
+- context, optional context for the exported key, a byte string
+- L, the length of the exported key in bytes
+
+Output:
+- exported_key, a byte string of L bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Export(export_secret, label, context, L):
+  info = DST || "Export" || lv_encode(label) || lv_encode(context)
+  exported_key = KDF.Expand(export_secret, info, L)
+  return exported_key
+</pre><a href="#section-8.1.1.1-8" class="pilcrow">¶</a>
+</div>
+<p id="section-8.1.1.1-9">To derive the verifier (v, pk, reg_secret), along with the client's export secret, we use the following function:<a href="#section-8.1.1.1-9" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.1.1.1-10">
 <pre>
 GenVerifier
 
@@ -2880,7 +2906,7 @@ Output:
 - v, the first part of the verifier, a byte string of Nv bytes
 - pk, the second part of the verifier, a KEM public key
 - reg_secret, the third part of the verifier, a secret random value of 32 bytes
-- export_key, the client's export key, a byte string of Nkey bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Parameters:
 - KEM, a KEM instance
@@ -2889,16 +2915,16 @@ def GenVerifier(PRS, salt, U, S):
   v, pw_secret = GenVerifierMaterial(PRS, salt, U, S)
   reg_secret = random(32)
   (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
-  export_key = DeriveExportKey(pw_secret, reg_secret)
-  return v, pk, reg_secret, export_key
-</pre><a href="#section-8.1.1.1-8" class="pilcrow">¶</a>
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+  return v, pk, reg_secret, export_secret
+</pre><a href="#section-8.1.1.1-10" class="pilcrow">¶</a>
 </div>
-<p id="section-8.1.1.1-9">The server <span class="bcp14">MUST</span> store pk and reg_secret; it <span class="bcp14">MUST NOT</span> store pw_secret.
-The client keeps export_key, if it uses one, and <span class="bcp14">MUST NOT</span> send it to the server.
+<p id="section-8.1.1.1-11">The server <span class="bcp14">MUST</span> store pk and reg_secret; it <span class="bcp14">MUST NOT</span> store pw_secret.
+The client keeps export_secret, if it uses one, and <span class="bcp14">MUST NOT</span> send it to the server.
 A fresh reg_secret <span class="bcp14">MUST</span> be generated for each registration.
-The server sends reg_secret to the client only in encrypted form during password confirmation (<a href="#pwconf" class="auto internal xref">Section 8.1.2</a>), so the client does not need to store it.<a href="#section-8.1.1.1-9" class="pilcrow">¶</a></p>
-<p id="section-8.1.1.1-10">Because the KSF is deliberately expensive, a client <span class="bcp14">MAY</span> compute (v, pw_secret) once and store it in place of PRS, and use the stored values instead of calling GenVerifierMaterial when initiating the protocol.
-The stored (v, pw_secret) <span class="bcp14">SHOULD</span> be protected in the same way as PRS, since it allows authenticating as the client to that server.<a href="#section-8.1.1.1-10" class="pilcrow">¶</a></p>
+The server sends reg_secret to the client only in encrypted form during password confirmation (<a href="#pwconf" class="auto internal xref">Section 8.1.2</a>), so the client does not need to store it.<a href="#section-8.1.1.1-11" class="pilcrow">¶</a></p>
+<p id="section-8.1.1.1-12">Because the KSF is deliberately expensive, a client <span class="bcp14">MAY</span> compute (v, pw_secret) once and store it in place of PRS, and use the stored values instead of calling GenVerifierMaterial when initiating the protocol.
+The stored (v, pw_secret) <span class="bcp14">SHOULD</span> be protected in the same way as PRS, since it allows authenticating as the client to that server.<a href="#section-8.1.1.1-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="client-registration">
@@ -2912,8 +2938,8 @@ The server stores this information corresponding to the client for future use in
 This phase requires a secure channel from client to server in order to transfer the verifier.
 The salt can be sent in plain text.
 In some cases, there may not be a secure channel, but the server may already know the password.
-In such cases, the server <span class="bcp14">MAY</span> instead choose the salt, compute the verifier on behalf of the client using GenVerifier, store it, and erase the password, pw_secret, and export_key.
-Since such a server knew the export key, the client <span class="bcp14">SHOULD NOT</span> rely on the export key of such a registration (<a href="#export-key" class="auto internal xref">Section 11.6</a>).<a href="#section-8.1.1.2-1" class="pilcrow">¶</a></p>
+In such cases, the server <span class="bcp14">MAY</span> instead choose the salt, compute the verifier on behalf of the client using GenVerifier, store it, and erase the password, pw_secret, and export_secret.
+Since such a server knew the export secret, the client <span class="bcp14">SHOULD NOT</span> rely on keys exported from such a registration (<a href="#export-key" class="auto internal xref">Section 11.6</a>).<a href="#section-8.1.1.2-1" class="pilcrow">¶</a></p>
 <p id="section-8.1.1.2-2">We recommend that the salt is a random byte string: <code>salt = random(32)</code>.
 The client needs the salt before it sends its first protocol message, since the symmetric PAKE already runs over v.
 It can store the salt, or derive it from some client-specific value that it knows and can retain locally.
@@ -3015,7 +3041,7 @@ def Challenge(SK, th, pk, reg_secret):
 </div>
 <p id="section-8.1.2-4">The client decrypts the KEM ciphertext and reg_secret using SK, re-derives the KEM key pair from pw_secret and reg_secret, and decapsulates the ciphertext to derive the password confirmation values and its session key.
 It aborts if the server-provided confirmation value does not match its own.
-Otherwise, it returns its session key, its own confirmation value, the transcript hash, and its export key, which it derives only after client_confirm verifies.<a href="#section-8.1.2-4" class="pilcrow">¶</a></p>
+Otherwise, it returns its session key, its own confirmation value, the transcript hash, and its export secret, which it derives only after client_confirm verifies.<a href="#section-8.1.2-4" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-8.1.2-5">
 <pre>
 PC.Respond
@@ -3030,7 +3056,7 @@ Output:
 - client_key, a byte string of Nkey bytes
 - server_confirm, a protocol message for the client to send to the server, a byte string of Nkc bytes
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -3063,9 +3089,9 @@ def Respond(SK, th, pw_secret, challenge):
   server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
   client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
   th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
-  export_key = DeriveExportKey(pw_secret, reg_secret)
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
 
-  return client_key, server_confirm, th_out, export_key
+  return client_key, server_confirm, th_out, export_secret
 </pre><a href="#section-8.1.2-5" class="pilcrow">¶</a>
 </div>
 <p id="section-8.1.2-6">Upon receipt of the response, the server validates that the password confirmation
@@ -3164,8 +3190,8 @@ The client initiates OQUAKE, and the server sends its password confirmation chal
                 <text x="48" y="404">client_key,</text>
                 <text x="116" y="404">msg3</text>
                 <text x="160" y="404">th,</text>
-                <text x="220" y="404">export_key</text>
-                <text x="272" y="404">=</text>
+                <text x="232" y="404">export_secret</text>
+                <text x="296" y="404">=</text>
                 <text x="132" y="420">OQUAKE+.Finish(ctx,msg2,aad)</text>
                 <text x="244" y="452">msg3</text>
                 <text x="184" y="500">server_key,</text>
@@ -3282,7 +3308,7 @@ Output:
 - client_key, a byte string of Nkey bytes
 - response, a protocol message for the client to send to the server
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes ({{export-key}})
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -3425,8 +3451,8 @@ protocol starts; see <a href="#gen-verifiers" class="auto internal xref">Section
                 <text x="64" y="580">client_key,</text>
                 <text x="136" y="580">msg5,</text>
                 <text x="176" y="580">th,</text>
-                <text x="236" y="580">export_key</text>
-                <text x="288" y="580">=</text>
+                <text x="248" y="580">export_secret</text>
+                <text x="312" y="580">=</text>
                 <text x="160" y="596">CPaceOQUAKE+.InitiatorFinish(</text>
                 <text x="80" y="612">ctx,msg4)</text>
                 <text x="244" y="628">msg5</text>
@@ -3603,7 +3629,7 @@ Output:
 - client_key, a shared secret of Nkey bytes
 - msg, a protocol message for the initiator to send to the responder
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes ({{export-key}})
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -4433,13 +4459,17 @@ a single input to the functions that derive the session key.]]<a href="#section-
         <h3 id="name-export-key">
 <a href="#section-11.6" class="section-number selfRef">11.6. </a><a href="#name-export-key" class="section-name selfRef">Export Key</a>
         </h3>
-<p id="section-11.6-1">The augmented PAKEs give the client an export key, as OPAQUE does
-<span>[<a href="#OPAQUE" class="cite xref">OPAQUE</a>]</span>. It allows the client to protect data under its password,
+<p id="section-11.6-1">The augmented PAKEs give the client an export secret, from which it derives export keys
+with Export(label, context, L) (<a href="#gen-verifiers" class="auto internal xref">Section 8.1.1.1</a>), much like the export key of OPAQUE
+<span>[<a href="#OPAQUE" class="cite xref">OPAQUE</a>]</span>. Export keys allow the client to protect data under its password,
 e.g., to encrypt a backup that it stores at the server, without making that data subject to
-offline password guessing by anyone who does not hold the verifier. The export key is fixed
+offline password guessing by anyone who does not hold the verifier. The export secret is fixed
 per registration: the client obtains it from GenVerifier at registration and from password
 confirmation in every subsequent session, and it changes only when the client registers again.<a href="#section-11.6-1" class="pilcrow">¶</a></p>
-<p id="section-11.6-2">The export key is derived from pw_secret and reg_secret (<a href="#gen-verifiers" class="auto internal xref">Section 8.1.1.1</a>). It depends on
+<p id="section-11.6-2">Export gives each use its own key, separated by its label and context, so applications do not
+use one raw key for several purposes. Implementations <span class="bcp14">SHOULD</span> expose Export to applications
+rather than export_secret itself.<a href="#section-11.6-2" class="pilcrow">¶</a></p>
+<p id="section-11.6-3">The export secret is derived from pw_secret and reg_secret (<a href="#gen-verifiers" class="auto internal xref">Section 8.1.1.1</a>). It depends on
 pw_secret so that the server, which stores reg_secret, does not learn it: the server would have
 to recover pw_secret, which requires an offline guessing attack on the password through the
 KSF, as for a compromised verifier (<a href="#verifier-compromise" class="auto internal xref">Section 11.7</a>). It depends on reg_secret so that
@@ -4447,14 +4477,11 @@ pw_secret alone, e.g., as cached by a client in place of PRS (<a href="#gen-veri
 reveal it, and so that a new registration with the same password and salt yields a new export
 key. A network attacker learns reg_secret only by decrypting password confirmation, which
 requires the session key SK, and therefore a successful online guess or a break of the
-symmetric PAKE, and it would then still need pw_secret. The export key does not make the
-registration record larger, since the KEM key pair is derived from the same reg_secret.<a href="#section-11.6-2" class="pilcrow">¶</a></p>
-<p id="section-11.6-3">The client <span class="bcp14">MUST NOT</span> use the export key before it has verified client_confirm, which is when
-password confirmation derives it. Applications <span class="bcp14">SHOULD</span> derive purpose-specific keys from the
-export key, e.g., with the KDF and a label, rather than using it directly.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
-<p id="section-11.6-4">[[OPEN ISSUE: Decide whether to expose a labeled exporter interface, e.g.,
-Export(label, context, L), instead of the raw export key, and update the proof of the
-PAKE-to-aPAKE transformation to cover the export key.]]<a href="#section-11.6-4" class="pilcrow">¶</a></p>
+symmetric PAKE, and it would then still need pw_secret. The export secret does not make the
+registration record larger, since the KEM key pair is derived from the same reg_secret.<a href="#section-11.6-3" class="pilcrow">¶</a></p>
+<p id="section-11.6-4">The client <span class="bcp14">MUST NOT</span> use the export secret, or any key exported from it, before it has verified
+client_confirm, which is when password confirmation derives it.<a href="#section-11.6-4" class="pilcrow">¶</a></p>
+<p id="section-11.6-5">[[OPEN ISSUE: Update the proof of the PAKE-to-aPAKE transformation to cover the export secret.]]<a href="#section-11.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="verifier-compromise">
@@ -4739,6 +4766,10 @@ engagement itself provides, rather than a prerequisite to starting that engageme
 <dt id="OPAQUE">[OPAQUE]</dt>
         <dd>
 <span class="refAuthor">Bourdrez, D.</span>, <span class="refAuthor">Krawczyk, H.</span>, <span class="refAuthor">Lewi, K.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"The OPAQUE Augmented PAKE Protocol"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-irtf-cfrg-opaque-18</span>, <time datetime="2024-11-21" class="refDate">21 November 2024</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-opaque-18">https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-opaque-18</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8446">[RFC8446]</dt>
+        <dd>
+<span class="refAuthor">Rescorla, E.</span>, <span class="refTitle">"The Transport Layer Security (TLS) Protocol Version 1.3"</span>, <span class="seriesInfo">RFC 8446</span>, <span class="seriesInfo">DOI 10.17487/RFC8446</span>, <time datetime="2018-08" class="refDate">August 2018</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8446">https://www.rfc-editor.org/rfc/rfc8446</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="SPAKE2PLUS">[SPAKE2PLUS]</dt>
         <dd>
@@ -5448,6 +5479,7 @@ The randomness used to generate these test vectors corresponds to the following 
           <p id="appendix-E-4.7.1">pc_k: the KEM shared secret in password confirmation<a href="#appendix-E-4.7.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
+<p id="appendix-E-5">The test vectors of the augmented PAKEs also list the export secret export_secret, and the 32-byte output, listed as export, of Export with the inputs export_label and export_context.<a href="#appendix-E-5" class="pilcrow">¶</a></p>
 <div id="tv-ml-bua-skem">
 <section id="appendix-E.1">
         <h3 id="name-ml-bua-skem-2">
@@ -5896,6 +5928,8 @@ U: 636c69656e74
 S: 736572766572
 aad: 616164
 public_context: 0006636c69656e7400067365727665720000
+export_label: 6578706f7274206c6162656c
+export_context: 6578706f727420636f6e74657874
 
 # Randomness
 reg_secret:
@@ -6248,8 +6282,10 @@ msg3:
 # Outputs
 key: d9aed4b9bf9ed877cd7610d39418463cdc75bce78219ba526f5e093a374602e4
 th: 83d0a82d3f79f83169d269b818df4e35102bc48d783d6c4909719847c2234791
-export_key:
-c8c9a81a91380f63a4b1934f0fa52b870284b2e31e1976709da7716203a544e4
+export_secret:
+f924db6f7fe00c81dc7bb56aaf2bf453238a38dae9635c3a4cc039153aad66bb
+export:
+be944e9935a18be07a727d66ae8ff3e2754fba4d25fd0706a9d727699297aa9b
 </pre><a href="#appendix-E.3-2" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6488,6 +6524,8 @@ U: 636c69656e74
 S: 736572766572
 aad: 616164
 public_context: 0006636c69656e7400067365727665720000
+export_label: 6578706f7274206c6162656c
+export_context: 6578706f727420636f6e74657874
 
 # Randomness
 reg_secret:
@@ -6820,8 +6858,10 @@ a5f0b2b239a76968ab93b8be54d3ba07010f874079abea5d06d2599a4421000d
 # Outputs
 key: 8dfc29abdaebb96a8d209724f95e88e2b2ceb46d0f335f82ca0f4c093f19ff99
 th: 6aee773dbe5615c7316c0b8e61b8a08ba5ebf2bf1ce8f21c9417504ec65543bb
-export_key:
-3fc56ad9d4a7d7d7603891dd495be6dab6ece8c38bcfb7fd5a14d0512389e58c
+export_secret:
+83646065c550bb5933fd155f52bcf2b06b00e794bb765db8e681c422bc47d404
+export:
+75fb840cc1dd09654e48be349b199cea4f8b0345393a3a28b17bfea53cd717e5
 </pre><a href="#appendix-E.5.1-1" class="pilcrow">¶</a>
 </div>
 </section>
@@ -6858,6 +6898,8 @@ U: 636c69656e74
 S: 736572766572
 aad: 616164
 public_context: 0006636c69656e7400067365727665720000
+export_label: 6578706f7274206c6162656c
+export_context: 6578706f727420636f6e74657874
 client_PRS: 77726f6e672070617373776f7264
 
 # Randomness

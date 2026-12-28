@@ -1274,8 +1274,8 @@ def Finish(state, resp_msg, aad):
    generated at registration, to derive a KEM key pair.  The public key
    of this key pair and reg_secret are the second and third parts of the
    verifier.  This KEM does not have to be a BUA-sKEM.  The client also
-   derives an export key from pw_secret and reg_secret (Section 11.6),
-   which the server does not learn.
+   derives an export secret from pw_secret and reg_secret
+   (Section 11.6), which the server does not learn.
 
    In each session, the client and server first run the symmetric PAKE
    with v instead of the PRS, yielding session key SK and transcript
@@ -1300,7 +1300,7 @@ def Finish(state, resp_msg, aad):
                  |     +--------------+      |
                           |        |
      client_key, th, <----+        +----> server_key, th
-     export_key
+     export_secret
 
 8.1.1.  Offline Registration
 
@@ -1366,29 +1366,53 @@ def DeriveKEMSeed(pw_secret, reg_secret):
   kem_seed = KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
   return kem_seed
 
-   The export key (Section 11.6) is derived from pw_secret and
-   reg_secret as follows:
+   The client's export secret (Section 11.6) is derived from pw_secret
+   and reg_secret as follows:
 
-   DeriveExportKey
+DeriveExportSecret
 
-   Input:
-   - pw_secret, a password-derived secret, a byte string of Nsec bytes
-   - reg_secret, a secret random value of 32 bytes
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
 
-   Output:
-   - export_key, the client's export key, a byte string of Nkey bytes
+Output:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
-   Parameters:
-   - KDF, a KDF instance
-   - DST, domain separation tag, a byte string
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
 
-   def DeriveExportKey(pw_secret, reg_secret):
-     prk = KDF.Extract(pw_secret, DST || "ExportKey" || reg_secret)
-     export_key = KDF.Expand(prk, DST || "export_key", Nkey)
-     return export_key
+def DeriveExportSecret(pw_secret, reg_secret):
+  export_salt = KDF.Expand(reg_secret, DST || "ExportKey", KDF.Nx)
+  export_secret = KDF.Extract(export_salt, pw_secret)
+  return export_secret
+
+   Applications do not use export_secret directly.  They derive keys
+   from it with Export, which, like the exporter of TLS 1.3 (Section 7.5
+   of [RFC8446]), takes a label, a context, and an output length:
+
+Export
+
+Input:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+- label, a byte string that identifies the use of the exported key
+- context, optional context for the exported key, a byte string
+- L, the length of the exported key in bytes
+
+Output:
+- exported_key, a byte string of L bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Export(export_secret, label, context, L):
+  info = DST || "Export" || lv_encode(label) || lv_encode(context)
+  exported_key = KDF.Expand(export_secret, info, L)
+  return exported_key
 
    To derive the verifier (v, pk, reg_secret), along with the client's
-   export key, we use the following function:
+   export secret, we use the following function:
 
 GenVerifier
 
@@ -1401,7 +1425,7 @@ Output:
 - v, the first part of the verifier, a byte string of Nv bytes
 - pk, the second part of the verifier, a KEM public key
 - reg_secret, the third part of the verifier, a secret random value of 32 bytes
-- export_key, the client's export key, a byte string of Nkey bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Parameters:
 - KEM, a KEM instance
@@ -1410,12 +1434,12 @@ def GenVerifier(PRS, salt, U, S):
   v, pw_secret = GenVerifierMaterial(PRS, salt, U, S)
   reg_secret = random(32)
   (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
-  export_key = DeriveExportKey(pw_secret, reg_secret)
-  return v, pk, reg_secret, export_key
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+  return v, pk, reg_secret, export_secret
 
    The server MUST store pk and reg_secret; it MUST NOT store pw_secret.
-   The client keeps export_key, if it uses one, and MUST NOT send it to
-   the server.  A fresh reg_secret MUST be generated for each
+   The client keeps export_secret, if it uses one, and MUST NOT send it
+   to the server.  A fresh reg_secret MUST be generated for each
    registration.  The server sends reg_secret to the client only in
    encrypted form during password confirmation (Section 8.1.2), so the
    client does not need to store it.
@@ -1439,8 +1463,8 @@ def GenVerifier(PRS, salt, U, S):
    already know the password.  In such cases, the server MAY instead
    choose the salt, compute the verifier on behalf of the client using
    GenVerifier, store it, and erase the password, pw_secret, and
-   export_key.  Since such a server knew the export key, the client
-   SHOULD NOT rely on the export key of such a registration
+   export_secret.  Since such a server knew the export secret, the
+   client SHOULD NOT rely on keys exported from such a registration
    (Section 11.6).
 
    We recommend that the salt is a random byte string: salt =
@@ -1529,7 +1553,7 @@ def Challenge(SK, th, pk, reg_secret):
    values and its session key.  It aborts if the server-provided
    confirmation value does not match its own.  Otherwise, it returns its
    session key, its own confirmation value, the transcript hash, and its
-   export key, which it derives only after client_confirm verifies.
+   export secret, which it derives only after client_confirm verifies.
 
 PC.Respond
 
@@ -1543,7 +1567,7 @@ Output:
 - client_key, a byte string of Nkey bytes
 - server_confirm, a protocol message for the client to send to the server, a byte string of Nkc bytes
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -1576,9 +1600,9 @@ def Respond(SK, th, pw_secret, challenge):
   server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
   client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
   th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
-  export_key = DeriveExportKey(pw_secret, reg_secret)
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
 
-  return client_key, server_confirm, th_out, export_key
+  return client_key, server_confirm, th_out, export_secret
 
    Upon receipt of the response, the server validates that the password
    confirmation value matches its own value.  If the value does not
@@ -1636,7 +1660,7 @@ def Verify(state, server_confirm_target):
                |               msg2               |
                |<---------------------------------|
                |                                  |
-   client_key, msg3, th, export_key =             |
+   client_key, msg3, th, export_secret =          |
      OQUAKE+.Finish(ctx,msg2,aad)                 |
                |                                  |
                |               msg3               |
@@ -1734,7 +1758,7 @@ Output:
 - client_key, a byte string of Nkey bytes
 - response, a protocol message for the client to send to the server
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes ({{export-key}})
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -1827,7 +1851,7 @@ def Verify(state, response):
               |               msg4               |
               |<---------------------------------|
               |                                  |
-    client_key, msg5, th, export_key =           |
+    client_key, msg5, th, export_secret =        |
        CPaceOQUAKE+.InitiatorFinish(
        ctx,msg4)                                 |
               |               msg5               |
@@ -1972,7 +1996,7 @@ Output:
 - client_key, a shared secret of Nkey bytes
 - msg, a protocol message for the initiator to send to the responder
 - th, transcript hash, a byte string of KDF.Nx bytes
-- export_key, the client's export key, a byte string of Nkey bytes ({{export-key}})
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -2700,16 +2724,23 @@ def ResponderFinish(state, msg5):
 
 11.6.  Export Key
 
-   The augmented PAKEs give the client an export key, as OPAQUE does
-   [OPAQUE].  It allows the client to protect data under its password,
-   e.g., to encrypt a backup that it stores at the server, without
-   making that data subject to offline password guessing by anyone who
-   does not hold the verifier.  The export key is fixed per
-   registration: the client obtains it from GenVerifier at registration
-   and from password confirmation in every subsequent session, and it
-   changes only when the client registers again.
+   The augmented PAKEs give the client an export secret, from which it
+   derives export keys with Export(label, context, L) (Section 8.1.1.1),
+   much like the export key of OPAQUE [OPAQUE].  Export keys allow the
+   client to protect data under its password, e.g., to encrypt a backup
+   that it stores at the server, without making that data subject to
+   offline password guessing by anyone who does not hold the verifier.
+   The export secret is fixed per registration: the client obtains it
+   from GenVerifier at registration and from password confirmation in
+   every subsequent session, and it changes only when the client
+   registers again.
 
-   The export key is derived from pw_secret and reg_secret
+   Export gives each use its own key, separated by its label and
+   context, so applications do not use one raw key for several purposes.
+   Implementations SHOULD expose Export to applications rather than
+   export_secret itself.
+
+   The export secret is derived from pw_secret and reg_secret
    (Section 8.1.1.1).  It depends on pw_secret so that the server, which
    stores reg_secret, does not learn it: the server would have to
    recover pw_secret, which requires an offline guessing attack on the
@@ -2721,18 +2752,15 @@ def ResponderFinish(state, msg5):
    reg_secret only by decrypting password confirmation, which requires
    the session key SK, and therefore a successful online guess or a
    break of the symmetric PAKE, and it would then still need pw_secret.
-   The export key does not make the registration record larger, since
+   The export secret does not make the registration record larger, since
    the KEM key pair is derived from the same reg_secret.
 
-   The client MUST NOT use the export key before it has verified
-   client_confirm, which is when password confirmation derives it.
-   Applications SHOULD derive purpose-specific keys from the export key,
-   e.g., with the KDF and a label, rather than using it directly.
+   The client MUST NOT use the export secret, or any key exported from
+   it, before it has verified client_confirm, which is when password
+   confirmation derives it.
 
-   [[OPEN ISSUE: Decide whether to expose a labeled exporter interface,
-   e.g., Export(label, context, L), instead of the raw export key, and
-   update the proof of the PAKE-to-aPAKE transformation to cover the
-   export key.]]
+   [[OPEN ISSUE: Update the proof of the PAKE-to-aPAKE transformation to
+   cover the export secret.]]
 
 11.7.  Verifier Compromise
 
@@ -3038,6 +3066,10 @@ def ResponderFinish(state, msg5):
               Internet-Draft, draft-irtf-cfrg-opaque-18, 21 November
               2024, <https://datatracker.ietf.org/doc/html/draft-irtf-
               cfrg-opaque-18>.
+
+   [RFC8446]  Rescorla, E., "The Transport Layer Security (TLS) Protocol
+              Version 1.3", RFC 8446, DOI 10.17487/RFC8446, August 2018,
+              <https://www.rfc-editor.org/rfc/rfc8446>.
 
    [SPAKE2PLUS]
               Taubert, T. and C. A. Wood, "SPAKE2+, an Augmented
@@ -3772,6 +3804,10 @@ Appendix E.  Test Vectors
 
    *  pc_k: the KEM shared secret in password confirmation
 
+   The test vectors of the augmented PAKEs also list the export secret
+   export_secret, and the 32-byte output, listed as export, of Export
+   with the inputs export_label and export_context.
+
 E.1.  ML-BUA-sKEM
 
    These test vectors list the randomness of ML-BUA-sKEM.KeyGen and ML-
@@ -4191,6 +4227,8 @@ E.3.  OQUAKE+
    S: 736572766572
    aad: 616164
    public_context: 0006636c69656e7400067365727665720000
+   export_label: 6578706f7274206c6162656c
+   export_context: 6578706f727420636f6e74657874
 
    # Randomness
    reg_secret:
@@ -4543,8 +4581,10 @@ E.3.  OQUAKE+
    # Outputs
    key: d9aed4b9bf9ed877cd7610d39418463cdc75bce78219ba526f5e093a374602e4
    th: 83d0a82d3f79f83169d269b818df4e35102bc48d783d6c4909719847c2234791
-   export_key:
-   c8c9a81a91380f63a4b1934f0fa52b870284b2e31e1976709da7716203a544e4
+   export_secret:
+   f924db6f7fe00c81dc7bb56aaf2bf453238a38dae9635c3a4cc039153aad66bb
+   export:
+   be944e9935a18be07a727d66ae8ff3e2754fba4d25fd0706a9d727699297aa9b
 
 E.4.  CPaceOQUAKE
 
@@ -4768,6 +4808,8 @@ E.5.1.  Successful Run
    S: 736572766572
    aad: 616164
    public_context: 0006636c69656e7400067365727665720000
+   export_label: 6578706f7274206c6162656c
+   export_context: 6578706f727420636f6e74657874
 
    # Randomness
    reg_secret:
@@ -5100,8 +5142,10 @@ E.5.1.  Successful Run
    # Outputs
    key: 8dfc29abdaebb96a8d209724f95e88e2b2ceb46d0f335f82ca0f4c093f19ff99
    th: 6aee773dbe5615c7316c0b8e61b8a08ba5ebf2bf1ce8f21c9417504ec65543bb
-   export_key:
-   3fc56ad9d4a7d7d7603891dd495be6dab6ece8c38bcfb7fd5a14d0512389e58c
+   export_secret:
+   83646065c550bb5933fd155f52bcf2b06b00e794bb765db8e681c422bc47d404
+   export:
+   75fb840cc1dd09654e48be349b199cea4f8b0345393a3a28b17bfea53cd717e5
 
 E.5.2.  Incorrect server_confirm
 
@@ -5127,6 +5171,8 @@ E.5.3.  Wrong Password
    S: 736572766572
    aad: 616164
    public_context: 0006636c69656e7400067365727665720000
+   export_label: 6578706f7274206c6162656c
+   export_context: 6578706f727420636f6e74657874
    client_PRS: 77726f6e672070617373776f7264
 
    # Randomness
