@@ -524,7 +524,7 @@ These additional properties are crucial for the security of OQUAKE. In
 other words, one MUST NOT use a KEM that has no uniform public keys
 and/or no anonymous ciphertexts in place of a UPK-ANO-KEM.
 
-In this specification, we also require a third property: the KEM must be splittable. A splittable KEM (sKEM) implements the `Split(pk) -> (ut, rho)` function and its inverse, which takes a public key and splits it into a part `rho` that is independent of the KEM's secret key and can therefore be made public, and a part `ut` that does depend on the secret key. This property allows parties to perform variable-time operations on `rho` without revealing information about the secret key. We use Nrho to denote the byte-length of rho and Nt to denote the byte-length of ut. We use `Combine(ut, rho) -> pk` to refer to the inverse operation of `Split`.
+In this specification, we also require a third property: the KEM must be splittable. A splittable KEM (sKEM) implements the `Split(pk) -> (ut, rho)` function and its inverse, which takes a public key and splits it into a part `rho` that is independent of the KEM's secret key and can therefore be made public, and a part `ut` that does depend on the secret key. This property allows parties to perform variable-time operations on `rho` without revealing information about the secret key. We use Nrho to denote the byte-length of rho and Nt to denote the byte-length of ut. We use `Combine(ut, rho) -> pk` to refer to the inverse operation of `Split`. A BUA-sKEM whose public keys can be processed entirely in constant time can use a zero-length `rho`, i.e., Nrho = 0, in which case `ut` is the entire public key ({{ML-BUA-sKEM}}).
 
 In the remainder of this specification, we abbreviate 'splittable binary UPK-ANO-KEM' as BUA-sKEM.
 A BUA-sKEM is constructed from a base KEM together with a public-key encoding: a configuration-specific
@@ -572,13 +572,17 @@ and `Decode`. Such a KEM needs no separate encoding step and incurs no security 
 the encoded public keys are exactly the base KEM's public keys, so the statistical distance
 term in {{params-oquake}} is zero.
 
-Such a base KEM must still provide the splittable property ({{deps-BUA-sKEM}}) by supplying its
-own `Split` and `Combine`. For FrodoKEM, the public key is the public seed `seedA`, from which the
-matrix `A` is derived, together with the secret-dependent part `b`. Because `seedA` is sampled
-independently of the secret key, `Split` returns it as the secret-key-independent part `rho` and
-returns `b` as `ut`, and `Combine` reassembles the public key from the two. The byte offsets at
-which `rho` appears are specific to the base KEM and need not match those used by ML-BUA-sKEM
-below.
+Such a base KEM must still provide `Split` and `Combine` ({{deps-BUA-sKEM}}). For FrodoKEM
+and Kopis, `Split` returns the entire public key as `ut` and a zero-length `rho`, and
+`Combine(ut, rho)` returns `ut`, so that Nrho = 0 and Nt = Npk. OQUAKE then masks the
+whole public key, including the public seed from which the base KEM derives its matrix,
+as in NoIC {{ABJ25}}. This is possible because these KEMs expand that seed in constant
+time, without rejection sampling, so no timing leak about the seed has to be avoided
+({{timing-and-tempo}}). It also keeps the seed out of the attacker's control: in an
+active attack, the seed of the public key that the responder encapsulates to is masked
+together with the rest of the key, so the attacker cannot choose it without knowing the
+password ({{params-oquake}}). A base KEM that splits off its seed in the clear, as ML-BUA-sKEM
+does, relies instead on the analysis in {{TEMPO}}.
 
 Because ML-KEM's encapsulation keys are not uniform, ML-BUA-sKEM instantiates the public-key
 encoding with Kemeleon {{KEMELEON}}: `Encode` is `Kemeleon.EncodeEk` and `Decode` is
@@ -2349,7 +2353,9 @@ this key in the following way:
 compare it against the known timing target.
 
 The Tempo fix addresses this issue by ensuring that input to SampleNTT is not
-secret-dependent.
+secret-dependent. A BUA-sKEM whose seed expansion runs in constant time, such as one
+based on FrodoKEM or Kopis, does not need this fix and uses Nrho = 0 instead, so that
+OQUAKE masks its entire public key ({{ML-BUA-sKEM}}).
 
 The Kemeleon encoding in ML-BUA-sKEM ({{ML-BUA-sKEM}}) raises the same issue, because
 OQUAKE password-encrypts the encoded public key: if the time taken by `Kemeleon.EncodeEk`
@@ -2481,7 +2487,7 @@ In the analysis below, we require estimates for the hardness of ML-KEM.
 The analysis of NoIC {{ABJ25}}, applied to the split public key of OQUAKE as in {{TEMPO}}, gives a bound with the following terms.
 
 - BUA-sKEM security: the one-wayness, anonymity, and public key uniformity advantages of the BUA-sKEM are multiplied by `q_ses * q_H1 * q_H2`. These factors count positions for a challenge instance, so we tighten these terms as described in {{params}}. The underlying KEM then needs b >= 128 against both classical and quantum attackers. Both ML-KEM-768 and ML-KEM-1024 achieve this, but ML-KEM-512 does not.
-- Attacker-chosen seeds: in an active attack, the responder encapsulates to a public key whose seed rho was chosen by the attacker. The reduction in {{TEMPO}} loses a factor equal to the number of seeds tried by the attacker because they may pick the most favorable of many matrices. We are not aware of any attacks that benefit from this choice, but we choose to be conservative in this regard. As a margin in case such an attack is found, this document prefers configurations that use ML-KEM-1024 ({{configurations}}): without tightening this term, ML-KEM-1024 still achieves approximately 118 bits of security against classical and 104 bits against quantum attackers, compared with 86 and 75 bits for ML-KEM-768, respectively.
+- Attacker-chosen seeds: in an active attack, the responder encapsulates to a public key whose seed rho was chosen by the attacker. The reduction in {{TEMPO}} loses a factor equal to the number of seeds tried by the attacker because they may pick the most favorable of many matrices. We are not aware of any attacks that benefit from this choice, but we choose to be conservative in this regard. This term does not apply to a BUA-sKEM with Nrho = 0, such as one based on FrodoKEM or Kopis ({{ML-BUA-sKEM}}), since the seed is masked together with the rest of the public key. As a margin in case such an attack is found, this document prefers configurations that use ML-KEM-1024 ({{configurations}}): without tightening this term, ML-KEM-1024 still achieves approximately 118 bits of security against classical and 104 bits against quantum attackers, compared with 86 and 75 bits for ML-KEM-768, respectively.
 - Public key encoding: the public key uniformity advantage also includes the statistical distance between encoded KEM public keys and uniform bytestrings, contributed by the BUA-sKEM's public-key encoding ({{deps-BUA-sKEM}}). An attacker can test this once per password guess, so this distance must be at most 2^-128 per public key. This treats the encoding's statistical distance separately from the public key uniformity of the base KEM itself. In the paper, this would require an additional game hop that replaces all encoded public keys by uniform byte strings at a cost of at most t times the per-key distance. For ML-BUA-sKEM, whose encoding is Kemeleon.EncodeEk, this holds when we set Kemeleon's statistical distance parameter (Kemeleon.t) to at least 132 (Kemeleon allows values that match 76 + 8x). A base KEM whose public keys are already uniform uses the identity encoding, for which this distance is zero.
 - Decryption failure: the term `q_ses * δ` requires a failure probability δ of at most 2^-128. ML-KEM's failure probability is below 2^-138 for all parameter sets {{FIPS203}}.
 - Randomness s: the proof requires that each message (s, T) sent by an attacker corresponds to at most one password guess. This fails when one of the attacker's hash outputs matches one of the roughly t^2 hash values it obtained earlier, which happens with probability approximately t^3 / 2^(8 * Nr), where s has Nr bytes. We treat this as a search for one of these roughly t^2 target values, which a quantum attacker succeeds in with probability approximately t^4 / 2^(8 * Nr). To achieve a security level of 128 against quantum attackers, we need Nr >= 64.
