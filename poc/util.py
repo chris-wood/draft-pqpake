@@ -36,8 +36,9 @@ def lv_decode(x):
         raise ValueError("lv_decode: invalid length")
     return x[2:]
 
-def EncodePublicContext(sid=None, U=None, S=None, extra=None):
-    public_context = lv_encode(sid) + lv_encode(U) + lv_encode(S) + lv_encode(extra)
+def EncodePublicContext(U=None, S=None, prev_th=None):
+    # prev_th is set only by CPaceOQUAKE, to bind Stage 1's transcript hash into Stage 2.
+    public_context = lv_encode(U) + lv_encode(S) + lv_encode(prev_th)
     if len(public_context) > 65535:
         raise ValueError("EncodePublicContext: output longer than 65535 bytes")
     return public_context

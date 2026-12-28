@@ -739,41 +739,45 @@ This document specifies four PAKE protocols:
   PAKE-to-aPAKE transformation to OQUAKE and CPaceOQUAKE, respectively; see
   {{augmented-pakes}}.
 
-All PAKEs in this document share a common interface. Each takes as input a
-password-related string PRS (or a password verifier derived from it), a public_context,
-and a secret_context. The augmented PAKEs additionally take the registration
-inputs described in {{apake-transform}}. The public_context binds public session information that
-both parties agree on, such as an optional session identifier sid and optional
-client and server identifiers U and S (e.g., a device identifier, an IP address,
-or a URL). The secret_context binds confidential information shared by both
-parties, such as the session key of a preceding protocol stage; it is never sent
-on the wire. The secret_context is optional; a party that does not use one passes
-None. Two parties obtain matching session keys only if their PRS, public_context,
-and secret_context match. See {{identities}} for more discussion about the
-identities and how they are chosen in practice.
+All PAKEs in this document share a common interface. Applications provide a
+password-related string PRS (or, in the augmented PAKEs, a password verifier derived
+from it), optional client and server identifiers U and S (e.g., a device identifier, an
+IP address, a URL, or an account name), and optional associated data aad. The augmented
+PAKEs additionally take the registration inputs described in {{apake-transform}}. Two
+parties obtain matching session keys only if their PRS, U, S, and aad match. See
+{{identities}} for more discussion about the identifiers and how they are chosen in
+practice.
 
-The public_context is the output of the `EncodePublicContext` utility function,
-which encodes four optional inputs: sid, U, S, and a byte string extra that
-carries any other public information that both parties bind to the session.
-Each of these inputs defaults to None, so a party without public session
-information passes `EncodePublicContext()`.
-Public data that the initiator sends alongside its first message, such as offered
-parameters, can be bound by including it in extra, since the responder receives it
-before responding. Such data is only implicitly authenticated, so a party MUST NOT
-act on it before it has confirmed the session key. The augmented PAKEs confirm the
-session key during password confirmation; OQUAKE and CPaceOQUAKE do not, so an
-application that uses them has to confirm the key itself, e.g., by successfully
-processing a message protected with it. Data that the responder sends
-cannot be bound this way; an application can authenticate it after the protocol
-completes, e.g., under a key derived from the session key. The byte-level
-encoding produced by `EncodePublicContext`, along with the encodings of all
-protocol messages, is specified in {{encodings}}; the main body of this document
+U and S are bound from the first message on, so both parties need to know them before
+the protocol starts. The protocols encode them as the public_context, the output of
+the `EncodePublicContext` utility function, which the functions below take as input.
+The aad, in contrast, is only bound into the final session key and key confirmation
+values, so a party needs it only when it derives its session key, i.e., after the first
+round trip. This allows parties to bind information that becomes available while the
+protocol runs, e.g., identifiers or parameters that they exchange alongside the first
+protocol messages. The aad is never sent on the wire by the protocols in this document;
+the application conveys it, if needed, and both parties MUST input the same value. Data
+in aad is only implicitly authenticated, so a party MUST NOT act on it before it has
+confirmed the session key. The augmented PAKEs confirm the session key during password
+confirmation; OQUAKE and CPaceOQUAKE do not, so an application that uses them has to
+confirm the key itself, e.g., by successfully processing a message protected with it.
+See {{associated-data}} for further discussion.
+
+None of the protocols takes a session identifier. OQUAKE also takes a secret_context,
+which is not an input of the application-facing interface: it is used only by
+CPaceOQUAKE to feed the session key of CPace into OQUAKE ({{CPaceOQUAKE}}). A standalone
+use of OQUAKE passes None, and implementations SHOULD NOT expose secret_context to
+applications.
+
+The byte-level encoding produced by `EncodePublicContext`, along with the encodings of
+all protocol messages, is specified in {{encodings}}; the main body of this document
 describes protocol messages abstractly as tuples of named fields.
 
 Along with its session key, each PAKE outputs a transcript hash th, computed with the TH function below.
 The th publicly binds to the public_context and to all protocol messages of
-the session.
-When a protocol in this document sequentially composes two sub-protocols, the later one binds the preceding one's th: Stage 2 of CPaceOQUAKE uses it as the sid in its public_context ({{CPaceOQUAKE}}), and password confirmation in the augmented PAKEs takes it as an input ({{pwconf}}).
+the session. It does not include aad, but depends on it through the key confirmation
+values that it covers.
+When a protocol in this document sequentially composes two sub-protocols, the later one binds the preceding one's th: Stage 2 of CPaceOQUAKE binds it as prev_th in its public_context ({{CPaceOQUAKE}}), and password confirmation in the augmented PAKEs takes it as an input ({{pwconf}}).
 Applications can also use th to bind a higher-level protocol to a PAKE session.
 An implementation does not need to expose th to its callers.
 
@@ -806,29 +810,26 @@ BUA-sKEM provides security against quantum-enabled attacks, then so does OQUAKE.
 OQUAKE implements the common interface described in {{overview}}: it consists of two
 messages sent between initiator and responder, produced by
 the functions Init, Respond, and Finish, described below. Both parties take as input a password-related
-string PRS, a public_context, and a secret_context. Upon completion, both parties obtain matching session keys if
-their PRS, public_context, secret_context, and key length (specified by Nkey) match. Otherwise,
+string PRS, a public_context, a secret_context, and aad, which the responder needs when it calls Respond
+and the initiator needs only when it calls Finish. Upon completion, both parties obtain matching session keys if
+their PRS, public_context, secret_context, aad, and key length (specified by Nkey) match. Otherwise,
 they obtain random session keys. Either party can act as the initiator: in OQUAKE+
 ({{oquakeplus}}) the client initiates, whereas in CPaceOQUAKE ({{CPaceOQUAKE}}) the
 server does.
 
 When a secret_context is provided, OQUAKE derives an effective password from (PRS, secret_context) and uses it in place
 of PRS throughout the protocol. This allows OQUAKE to be securely composed with a preceding protocol
-stage whose output key is provided as the secret_context.
+stage whose output key is provided as the secret_context. As described in {{overview}}, secret_context is
+internal to CPaceOQUAKE; a standalone use of OQUAKE passes None.
 
-The public_context typically encodes a session identifier sid and client and
-server identifiers U and S. It has the following requirements. If a client and server identifier are provided:
+OQUAKE does not take a session identifier. The public_context encodes the optional client and server
+identifiers U and S, which both parties need to know before the protocol starts.
 
-- The session identifier must match between the client and server
-- This session identifier has not been used before in a session between the client and server
-
-If no client and server identifiers are provided:
-
-- The session identifier must match between the client and server
-- This session identifier has not been used before by the client or server in any session with any other party
-
-These requirements originate from the security proof for OQUAKE. If these requirements are not met, the proof
-does not apply, but this does not mean that the protocol becomes vulnerable.
+[[OPEN ISSUE: Earlier versions of this document required a unique session identifier, as required by the
+UC analysis of NoIC {{ABJ25}}. A proof that Tempo realizes the bare PAKE functionality, which needs
+no session identifier ({{symmetric-identities}}), has been reported by its authors but is not yet published.
+Confirm that this result covers OQUAKE as specified, including the aad that is bound into the key and the
+tag h, and cite it once it is published.]]
 
 The specification follows the design as presented in {{VJWYMS25}}, adjusted to use the Tempo protocol {{TEMPO}}
 and a splittable KEM rather than the NoIC protocol {{ABJ25}}. This prevents timing attacks caused by rejection
@@ -839,6 +840,7 @@ The byte-level encoding of the OQUAKE protocol messages is specified in {{encodi
 ## Initiation
 
 Init takes as input the initiator's PRS, a public_context, and a secret_context.
+It does not take aad, which the initiator only needs in Finish.
 It produces a state for the initiator to store, as well as a
 protocol message that is sent to the responder. Its implementation is as follows.
 In the comments, H denotes the random oracle of the protocol's security analysis,
@@ -889,7 +891,7 @@ def Init(PRS, public_context, secret_context):
 
 ## Response
 
-Respond takes as input the PRS, a public_context, a secret_context, and the initiator's protocol message.
+Respond takes as input the PRS, a public_context, a secret_context, aad, and the initiator's protocol message.
 It produces a protocol message intended to be sent to the initiator, an Nkey-byte symmetric key, and a transcript hash.
 Its implementation is as follows.
 
@@ -900,6 +902,7 @@ Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
 - secret_context, optional secret context, a byte string
+- aad, optional associated data, a byte string
 - init_msg, the initiator's protocol message
 
 Output:
@@ -912,7 +915,7 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def Respond(PRS, public_context, secret_context, init_msg):
+def Respond(PRS, public_context, secret_context, aad, init_msg):
   (s, T, rho) = init_msg
 
   prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
@@ -932,7 +935,7 @@ def Respond(PRS, public_context, secret_context, init_msg):
   (k, ct) = BUA-sKEM.Encaps(pk)
 
   prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || rho || pk || ct || k)
+                       s || T || rho || pk || ct || k || lv_encode(aad))
   h = KDF.Expand(prk_sk, DST || "confirm", Nkc)
   key = KDF.Expand(prk_sk, DST || "key", Nkey)
 
@@ -944,8 +947,8 @@ def Respond(PRS, public_context, secret_context, init_msg):
 
 ## Finish {#quake-finish}
 
-Finish takes as input the initiator-created state that is output from Init
-as well as the responder's reply message resp\_msg. It produces a symmetric key
+Finish takes as input the initiator-created state that is output from Init,
+the responder's reply message resp\_msg, and aad. It produces a symmetric key
 and a transcript hash that are output to the initiator.
 
 Finish does not raise an error when key confirmation or decapsulation fails.
@@ -963,6 +966,7 @@ OQUAKE.Finish
 Input:
 - state, opaque state for the initiator to store
 - resp_msg, the responder's protocol message
+- aad, optional associated data, a byte string
 
 Output:
 - key, output shared secret, a byte string of Nkey bytes
@@ -973,7 +977,7 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def Finish(state, resp_msg):
+def Finish(state, resp_msg, aad):
   (effective_PRS, sk, pk, rho, s, T, public_context) = state
   (ct, h) = resp_msg
 
@@ -985,7 +989,7 @@ def Finish(state, resp_msg):
     return random(Nkey), th
 
   prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || rho || pk || ct || k)
+                       s || T || rho || pk || ct || k || lv_encode(aad))
   h_expected = KDF.Expand(prk_sk, DST || "confirm", Nkc)
   if h != h_expected:
     return random(Nkey), th
@@ -1010,7 +1014,7 @@ The reason a parallel combination of CPace and OQUAKE does not achieve best-of-b
 For more information, see {{hybrid-design}}.
 
 The sequential combiner overcomes this limitation: it only requires Stage 1's PAKE to unconditionally hide the password.
-The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=EncodePublicContext(sid=th1).
+The combiner first runs Stage 1, establishing session key SK1 and transcript hash th1, and then runs Stage 2 with secret_context=SK1 and public_context=EncodePublicContext(prev_th=th1).
 Stage 2 derives an effective password from (PRS, th1, SK1) and uses it throughout.
 The final session key is derived from Stage 2's session key, SK1, and Stage 2's transcript hash, which covers both stages.
 See the diagram below.
@@ -1037,7 +1041,7 @@ See the diagram below.
 We note that this document only specifies the composition above with CPace and OQUAKE.
 It is not necessarily true that one can securely compose all PAKEs this way.
 
-At a high level, CPaceOQUAKE is a three-message protocol that runs between client and server wherein, upon completion, both parties share the same session key if they agree on the password-related string (PRS) and public and secret contexts.
+At a high level, CPaceOQUAKE is a three-message protocol that runs between client and server wherein, upon completion, both parties share the same session key if they agree on the password-related string (PRS), the public_context, and aad.
 Otherwise, they obtain random session keys.
 
 The client initiates CPace.
@@ -1045,38 +1049,39 @@ Upon receiving the client's first message, the server finishes CPace and uses it
 The server sends its CPace response along with its first OQUAKE message.
 After that, the client finishes CPace and responds to OQUAKE.
 
-Unlike OQUAKE, CPaceOQUAKE does not require a shared session identifier sid, although this is strongly recommended.
-OQUAKE's public_context has CPace's transcript hash as its sid, which covers the public_context and the messages Ya and Yb.
-Since each party contributes a fresh Ya or Yb, it is unique to the session even if the application provides no sid.
+CPaceOQUAKE does not take a session identifier.
+Stage 2's public_context binds CPace's transcript hash th1 as prev_th, which covers the public_context and the messages Ya and Yb.
+Since each party contributes a fresh Ya or Yb, th1 is unique to the session.
+The aad is bound only in Stage 2, through OQUAKE's key and tag h: the client inputs it when it finishes CPace and responds to OQUAKE, and the server when it finishes OQUAKE.
 
 See the diagram below for an overview of the protocol flow.
 There are four functions: Init and InitiatorFinish are intended to be called by the client, and Respond and ResponderFinish are intended to be called by the server.
 The byte-level encoding of the protocol messages is specified in {{encodings}}.
 
 ~~~aasvg
-Client: PRS,pub_ctx,sec_ctx        Server: PRS,pub_ctx,sec_ctx
+Client: PRS,pub_ctx,aad             Server: PRS,pub_ctx,aad
         -----------------------------------------
      ctx, msg1 =                           |
-CPaceOQUAKE.Init(PRS,pub_ctx,sec_ctx)      |
+CPaceOQUAKE.Init(PRS,pub_ctx)              |
              |                             |
              |           msg1              |
              |---------------------------->|
              |                             |
              |                  ctx, msg2 =
-             |   CPaceOQUAKE.Respond(PRS,pub_ctx,sec_ctx,msg1)
+             |       CPaceOQUAKE.Respond(PRS,pub_ctx,msg1)
              |                             |
              |           msg2              |
              |<----------------------------|
              |                             |
      client_key, msg3, th =                |
 CPaceOQUAKE.InitiatorFinish(               |
-  PRS,pub_ctx,sec_ctx,ctx,msg2)            |
+  PRS,pub_ctx,ctx,msg2,aad)                |
              |                             |
              |           msg3              |
              |---------------------------->|
              |                             |
              |              server_key, th =
-             |     CPaceOQUAKE.ResponderFinish(ctx,msg3)
+             |   CPaceOQUAKE.ResponderFinish(ctx,msg3,aad)
              |                             |
         -----------------------------------------
      output client_key, th          output server_key, th
@@ -1092,7 +1097,6 @@ CPaceOQUAKE.Init
 Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 
 Output:
 - state, opaque state for the initiator to store
@@ -1101,15 +1105,15 @@ Output:
 Parameters:
 - CPace, parameterized instance of CPace
 
-def Init(PRS, public_context, secret_context):
-  ctx1, Ya = CPace.Init(PRS, public_context, secret_context)
+def Init(PRS, public_context):
+  ctx1, Ya = CPace.Init(PRS, public_context)
   return ctx1, Ya
 ~~~
 
 ## Server Response
 
 The server finishes CPace and initiates OQUAKE (Stage 2), using the CPace session key as OQUAKE's
-secret_context and the CPace transcript hash as the sid in OQUAKE's public_context.
+secret_context and the CPace transcript hash as prev_th in OQUAKE's public_context.
 The server MUST abort if its received message does not have the correct length.
 
 ~~~
@@ -1118,7 +1122,6 @@ CPaceOQUAKE.Respond
 Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 - init_msg, the message received from the client
 
 Output:
@@ -1129,11 +1132,11 @@ Parameters:
 - CPace, parameterized instance of CPace
 - OQUAKE, parameterized instance of OQUAKE
 
-def Respond(PRS, public_context, secret_context, init_msg):
+def Respond(PRS, public_context, init_msg):
   Ya = init_msg
 
-  key1, Yb, th1 = CPace.Respond(PRS, public_context, secret_context, Ya)
-  public_context2 = EncodePublicContext(sid=th1)
+  key1, Yb, th1 = CPace.Respond(PRS, public_context, Ya)
+  public_context2 = EncodePublicContext(prev_th=th1)
   ctx2, oquake_init = OQUAKE.Init(PRS, public_context2, key1)
 
   resp_msg = (Yb, oquake_init)
@@ -1154,9 +1157,9 @@ CPaceOQUAKE.InitiatorFinish
 Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 - state, the state generated by CPaceOQUAKE.Init
 - resp_msg, the message received from the server
+- aad, optional associated data, a byte string
 
 Output:
 - key, a shared secret of Nkey bytes
@@ -1169,13 +1172,13 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def InitiatorFinish(PRS, public_context, secret_context, state, resp_msg):
+def InitiatorFinish(PRS, public_context, state, resp_msg, aad):
   ctx1 = state
   (Yb, oquake_init) = resp_msg
 
   key1, th1 = CPace.Finish(ctx1, public_context, Yb)
-  public_context2 = EncodePublicContext(sid=th1)
-  msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1,
+  public_context2 = EncodePublicContext(prev_th=th1)
+  msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1, aad,
                                   oquake_init)
 
   prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
@@ -1195,6 +1198,7 @@ CPaceOQUAKE.ResponderFinish
 Input:
 - state, the state generated by CPaceOQUAKE.Respond
 - msg3, the message received from the client
+- aad, optional associated data, a byte string
 
 Output:
 - key, a shared secret of Nkey bytes
@@ -1205,9 +1209,9 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def ResponderFinish(state, msg3):
+def ResponderFinish(state, msg3, aad):
   (ctx2, key1) = state
-  key2, th2 = OQUAKE.Finish(ctx2, msg3)
+  key2, th2 = OQUAKE.Finish(ctx2, msg3, aad)
 
   prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
   server_key = KDF.Expand(prk, DST || "key", Nkey)
@@ -1268,7 +1272,7 @@ a protocol for registering clients.
 
 Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
 To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
-These identifiers identify the registration and do not have to be equal to any identifiers in the public_context; see {{asymmetric-identities}}.
+The same identifiers also make up the public_context of each session ({{asymmetric-identities}}).
 GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
 takes a fixed-length input. The material required for the verifier is generated as follows:
 
@@ -1520,22 +1524,22 @@ The client initiates OQUAKE, and the server sends its password confirmation chal
 A high level overview of OQUAKE+ is below.
 
 ~~~aasvg
-Client: PRS,salt,U,S,pub_ctx,sec_ctx   Server: v,pk,kem_blind,
-                                               pub_ctx,sec_ctx
+Client: PRS,salt,U,S,aad               Server: v,pk,kem_blind,
+                                               U,S,aad
           ----------------------------------------
 ctx, msg1 = OQUAKE+.Init(                      |
-  PRS,salt,U,S,pub_ctx,sec_ctx)                |
+  PRS,salt,U,S)                                |
             |               msg1               |
             |--------------------------------->|
             |                                  |
             |                 ctx, msg2 = OQUAKE+.Respond(
-            |                   v,pub_ctx,sec_ctx,msg1,pk,kem_blind)
+            |                   v,U,S,aad,msg1,pk,kem_blind)
             |                                  |
             |               msg2               |
             |<---------------------------------|
             |                                  |
 client_key, msg3, th =                         |
-  OQUAKE+.Finish(ctx,msg2)                     |
+  OQUAKE+.Finish(ctx,msg2,aad)                 |
             |                                  |
             |               msg3               |
             |--------------------------------->|
@@ -1552,6 +1556,7 @@ The byte-level encoding of the OQUAKE+ protocol messages is specified in {{encod
 ### Initiation
 
 Init derives the verifier material from the client's password ({{gen-verifiers}}) and initiates OQUAKE with v in place of PRS.
+The client and server identifiers used at registration also make up the public_context ({{asymmetric-identities}}).
 
 ~~~
 OQUAKE+.Init
@@ -1560,8 +1565,6 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 
 Output:
 - state, opaque state for the initiator to store
@@ -1570,9 +1573,10 @@ Output:
 Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 
-def Init(PRS, salt, U, S, public_context, secret_context):
+def Init(PRS, salt, U, S):
   (v, seed) = GenVerifierMaterial(PRS, salt, U, S)
-  ctx, msg = OQUAKE.Init(v, public_context, secret_context)
+  public_context = EncodePublicContext(U, S)
+  ctx, msg = OQUAKE.Init(v, public_context, None)
   return State(ctx, seed), msg
 ~~~
 
@@ -1586,8 +1590,8 @@ OQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
+- U and S, client and server identifiers used at registration
+- aad, optional associated data, a byte string
 - init_msg, the initiator's protocol message
 - pk, part of the client's registered verifier, a KEM public key
 - kem_blind, part of the client's registered verifier, a byte string of 32 bytes
@@ -1600,8 +1604,10 @@ Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 - PC, password confirmation ({{pwconf}})
 
-def Respond(v, public_context, secret_context, init_msg, pk, kem_blind):
-  oquake_resp, SK, th = OQUAKE.Respond(v, public_context, secret_context, init_msg)
+def Respond(v, U, S, aad, init_msg, pk, kem_blind):
+  public_context = EncodePublicContext(U, S)
+  oquake_resp, SK, th = OQUAKE.Respond(v, public_context, None, aad,
+                                       init_msg)
   state, challenge = PC.Challenge(SK, th, pk, kem_blind)
   resp_msg = (oquake_resp, challenge)
   return state, resp_msg
@@ -1618,6 +1624,7 @@ OQUAKE+.Finish
 Input:
 - state, opaque state produced by Init
 - resp_msg, the responder's protocol message
+- aad, optional associated data, a byte string
 
 Output:
 - client_key, a byte string of Nkey bytes
@@ -1631,11 +1638,11 @@ Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 - PC, password confirmation ({{pwconf}})
 
-def Finish(state, resp_msg):
+def Finish(state, resp_msg, aad):
   (ctx, seed) = state
   (oquake_resp, challenge) = resp_msg
 
-  SK, th = OQUAKE.Finish(ctx, oquake_resp)
+  SK, th = OQUAKE.Finish(ctx, oquake_resp, aad)
 
   return PC.Respond(SK, th, seed, challenge)
 ~~~
@@ -1680,27 +1687,27 @@ A complete protocol flow is shown below. The client needs the salt before the
 protocol starts; see {{gen-verifiers}}.
 
 ~~~aasvg
-Client: PRS,salt,U,S,pub_ctx,sec_ctx   Server: v,pk,kem_blind,
-                                               pub_ctx,sec_ctx
+Client: PRS,salt,U,S,aad               Server: v,pk,kem_blind,
+                                               U,S,aad
           ----------------------------------------
 ctx, msg1 = CPaceOQUAKE+.Init(                 |
-  PRS,salt,U,S,pub_ctx,sec_ctx)                |
+  PRS,salt,U,S)                                |
             |               msg1               |
             |--------------------------------->|
             |                                  |
             |                ctx, msg2 = CPaceOQUAKE+.Respond(
-            |                   v,pub_ctx,sec_ctx,msg1)
+            |                   v,U,S,msg1)
             |                                  |
             |               msg2               |
             |<---------------------------------|
             |                                  |
   ctx, msg3 = CPaceOQUAKE+.InitiatorContinue(  |
-     ctx,msg2)                                 |
+     ctx,msg2,aad)                             |
             |               msg3               |
             |--------------------------------->|
             |                                  |
             |       ctx, msg4 = CPaceOQUAKE+.ResponderContinue(
-            |         ctx,msg3,pk,kem_blind)
+            |         ctx,msg3,aad,pk,kem_blind)
             |                                  |
             |               msg4               |
             |<---------------------------------|
@@ -1725,6 +1732,7 @@ of the protocol messages is specified in {{encodings}}.
 
 Init derives the verifier material from the client's password ({{gen-verifiers}})
 and initiates CPaceOQUAKE with the verifier's v instead of PRS.
+The client and server identifiers used at registration also make up the public_context ({{asymmetric-identities}}).
 
 ~~~
 CPaceOQUAKE+.Init
@@ -1733,8 +1741,6 @@ Input:
 - PRS, password-related string, a byte string
 - salt, client-specific salt, a byte string
 - U and S, client and server identifiers used at registration
-- public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 
 Output:
 - state, opaque state for the initiator to store
@@ -1743,10 +1749,11 @@ Output:
 Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 
-def Init(PRS, salt, U, S, public_context, secret_context):
+def Init(PRS, salt, U, S):
   (v, seed) = GenVerifierMaterial(PRS, salt, U, S)
-  ctx, msg = CPaceOQUAKE.Init(v, public_context, secret_context)
-  return State(ctx, v, seed, public_context, secret_context), msg
+  public_context = EncodePublicContext(U, S)
+  ctx, msg = CPaceOQUAKE.Init(v, public_context)
+  return State(ctx, v, seed, public_context), msg
 ~~~
 
 ### Server Response
@@ -1758,8 +1765,7 @@ CPaceOQUAKE+.Respond
 
 Input:
 - v, part of the client's registered verifier, a byte string of Nv bytes
-- public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
+- U and S, client and server identifiers used at registration
 - init_msg, the message received from the client
 
 Output:
@@ -1769,8 +1775,9 @@ Output:
 Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 
-def Respond(v, public_context, secret_context, init_msg):
-  ctx, msg = CPaceOQUAKE.Respond(v, public_context, secret_context, init_msg)
+def Respond(v, U, S, init_msg):
+  public_context = EncodePublicContext(U, S)
+  ctx, msg = CPaceOQUAKE.Respond(v, public_context, init_msg)
   return ctx, msg
 ~~~
 
@@ -1786,6 +1793,7 @@ CPaceOQUAKE+.InitiatorContinue
 Input:
 - state, the state generated by CPaceOQUAKE+.Init
 - msg2, the message received from the server
+- aad, optional associated data, a byte string
 
 Output:
 - state, opaque state for the initiator to store
@@ -1794,10 +1802,10 @@ Output:
 Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 
-def InitiatorContinue(state, msg2):
-  (ctx, v, seed, public_context, secret_context) = state
-  SK, msg, th = CPaceOQUAKE.InitiatorFinish(v, public_context, secret_context,
-                                            ctx, msg2)
+def InitiatorContinue(state, msg2, aad):
+  (ctx, v, seed, public_context) = state
+  SK, msg, th = CPaceOQUAKE.InitiatorFinish(v, public_context, ctx, msg2,
+                                            aad)
   return State(SK, th, seed), msg
 ~~~
 
@@ -1812,6 +1820,7 @@ CPaceOQUAKE+.ResponderContinue
 Input:
 - state, the state generated by CPaceOQUAKE+.Respond
 - msg3, the message received from the client
+- aad, optional associated data, a byte string
 - pk, part of the client's registered verifier, a KEM public key
 - kem_blind, part of the client's registered verifier, a byte string of 32 bytes
 
@@ -1823,8 +1832,8 @@ Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 - PC, password confirmation ({{pwconf}})
 
-def ResponderContinue(state, msg3, pk, kem_blind):
-  SK, th = CPaceOQUAKE.ResponderFinish(state, msg3)
+def ResponderContinue(state, msg3, aad, pk, kem_blind):
+  SK, th = CPaceOQUAKE.ResponderFinish(state, msg3, aad)
   return PC.Challenge(SK, th, pk, kem_blind)
 ~~~
 
@@ -2285,16 +2294,17 @@ without requiring party or session identifiers -- the bare PAKE
 model {{?BARE-PAKE=DOI.10.1007/978-3-031-68379-4_6}}.
 The UC bare PAKE model, and proof of security for CPace in this model,
 demonstrate that PAKEs are universally composable without relying on
-unique party or session identifiers. We believe that the current proof
-of security of OQUAKE in {{ABJ25}} can be extended to show that NoIC,
-the basis of OQUAKE, realizes the Bare PAKE model as well, although
-we note that this proof has not been published yet.
+unique party or session identifiers. A proof that Tempo {{TEMPO}}, the basis
+of OQUAKE, realizes the bare PAKE functionality has been reported by its
+authors, but it has not been published yet.
 
-As such, for the PAKEs in {{CPaceOQUAKE}}, both the party and session identifier
-are optional. Applications are free to choose values for these identifiers
-if applicable, but they are not required for security.
+As such, none of the PAKEs in this document takes a session identifier, and the
+party identifiers U and S of the symmetric PAKEs are optional. Applications are free
+to choose values for these identifiers if applicable, but they are not required for
+security.
 
-[[OPEN ISSUE: adjust the requirements for the identities in OQUAKE on the basis on the bare PAKE analysis]]
+[[OPEN ISSUE: confirm that the bare PAKE analysis covers OQUAKE as specified, including aad
+({{associated-data}}), and that the hybrid and augmented PAKEs inherit this property.]]
 
 ### Asymmetric PAKE identities {#asymmetric-identities}
 
@@ -2319,7 +2329,7 @@ PAKEs specified in this document ({{augmented-pakes}}). Both
 client and server identities can be long-lived, e.g., a client identity
 could be an email address and a server identity could be a domain name.
 
-The identifiers input to GenVerifierMaterial identify the registration. They do not have to be equal to any identifiers in the public_context, which bind an individual session, e.g., to network addresses.
+The identifiers input to GenVerifierMaterial identify the registration. The augmented PAKEs also use them as the U and S of each session, so that applications provide the same (U, S, aad) inputs to all PAKEs in this document. Information that binds an individual session, e.g., network addresses, can be bound through aad ({{associated-data}}).
 
 Practically, applications should be mindful of what happens when these
 identities change. Since they are both included in the password verifier
@@ -2329,6 +2339,38 @@ client, this change is minimal, but for a single server, which can have
 many registered clients, this change can be expensive. Applications therefore
 ought to consider the longevity and uniqueness of their party identifiers
 when instantiating these protocols.
+
+## Associated Data {#associated-data}
+
+All PAKEs in this document bind the optional associated data aad into the final session
+key and key confirmation values, but not into the first protocol message. A party
+therefore needs aad only when it derives its session key: the responder of OQUAKE when it
+calls Respond, and the initiator when it calls Finish. In CPaceOQUAKE and the augmented
+PAKEs, both parties need aad only after the first round trip. This allows applications to
+bind data that becomes known while the protocol runs, e.g., identifiers that the parties
+exchange alongside the first protocol messages, in a setting where they are not known in
+advance.
+
+The protocols in this document never send aad on the wire, so it does not change the
+length of any protocol message. The application conveys it if needed, e.g., alongside a
+protocol message, or both parties derive it from information that they already share.
+Since aad is not authenticated until the session key is confirmed, a party MUST NOT act on
+it before confirming the session key ({{overview}}).
+
+The transcript hash th does not include aad directly. It depends on aad through the key
+confirmation values that it covers, e.g., the tag h of OQUAKE, so two sessions with
+different aad that otherwise agree obtain different th values. An application that
+needs th itself to commit to aad can hash aad together with th.
+
+Unlike public data that is bound from the first message on, aad cannot influence the first
+message, so a party cannot use it, e.g., to choose which registration or password to use.
+U and S serve that purpose.
+
+[[OPEN ISSUE: The security analyses cited in this document do not cover aad yet. Binding aad
+only into the final key and key confirmation values is believed not to affect the analysis of
+OQUAKE and its compositions, but this needs to be confirmed. Unlike associated data that is
+carried in protocol messages, as in CPace, aad keeps every message at a fixed length and adds
+a single input to the functions that derive the session key.]]
 
 ## Verifier Compromise {#verifier-compromise}
 
@@ -2413,8 +2455,8 @@ OQUAKE's ML-KEM key-generation step (see {{timing-and-tempo}}) that was only dis
 after OQUAKE's core compiler had already been analyzed, illustrating that this design space is
 still being hardened rather than settled. Likewise, this document currently carries an open issue
 regarding whether OQUAKE's proof of security extends to the UC bare PAKE model without requiring
-party or session identifiers (see {{symmetric-identities}}); this extension is believed to hold on
-the basis of the existing NoIC/OQUAKE analysis in {{ABJ25}} but has not yet been published. Finally,
+party or session identifiers (see {{symmetric-identities}}); a proof for Tempo has been reported
+by its authors but has not yet been published. Finally,
 no single compiler approach
 has yet converged as the preferred solution across the range of use cases in {{use-cases}}: designs
 optimized for long-lived passwords ({{use-cases-long-lived}}), this document's primary target, make
@@ -2534,17 +2576,17 @@ In other words, the responder only starts executing the protocol after it receiv
 
 The flow of the protocol consists of two messages sent between initiator and responder, produced by the functions
 Init, Respond, and Finish, described below. Both parties take as input a password-related
-string PRS, a public_context, and a secret_context (see {{overview}}). Upon completion, both parties
-obtain matching session keys if their PRS, public_context, secret_context, and key length (specified by Nkey)
-match. Otherwise, they obtain random keys. In exceptional cases, the protocol aborts.
+string PRS and a public_context (see {{overview}}). Upon completion, both parties
+obtain matching session keys if their PRS and public_context match. Otherwise, they obtain random keys. In exceptional cases, the protocol aborts.
 
 CPace derives its generator from PRS, a channel identifier (CI), and a session identifier (sid);
 CI may carry confidential information and is never sent on the wire, whereas sid is public and is
-additionally bound into the session key. Accordingly, CPace uses DST || secret_context as its CI and the
-public_context as its sid. CPace's sid is therefore the entire public_context,
-`EncodePublicContext(sid, U, S, extra)` ({{public-context-encoding}}), rather than the session identifier
-sid itself. The DST separates these CPace sessions from those of other configurations, and from uses of
+additionally bound into the session key. Accordingly, CPace uses DST as its CI and the
+public_context as its sid. CPace's sid is therefore the public_context,
+`EncodePublicContext(U, S)` ({{public-context-encoding}}); no session identifier is provided by the
+application. The DST separates these CPace sessions from those of other configurations, and from uses of
 CPace outside this document, with the same PRS and public_context.
+CPace does not take aad, since CPaceOQUAKE binds aad in its second stage ({{CPaceOQUAKE}}).
 
 The functions below are parameterized by a group environment G and a hash function H, both as
 specified in {{CPACE}}. From G, they use `G.calculate_generator`, `G.sample_scalar`,
@@ -2555,7 +2597,7 @@ The transcript hash TH ({{overview}}) uses the KDF and DST of the configuration.
 ## Initiation
 
 The initiator starts the protocol using its password-related string PRS, binding the session to the
-public_context and secret_context.
+public_context.
 
 ~~~
 CPace.Init
@@ -2563,7 +2605,6 @@ CPace.Init
 Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 
 Output:
 - state, opaque state for the initiator to store, comprising the discrete
@@ -2576,8 +2617,8 @@ Parameters:
 - H, a hash function as specified in CPace
 - DST, domain separation tag, a byte string
 
-def Init(PRS, public_context, secret_context):
-  CI = DST || secret_context
+def Init(PRS, public_context):
+  CI = DST
   g = G.calculate_generator(H, PRS, CI, public_context)
   ya = G.sample_scalar()
   Ya = G.scalar_mult(ya, g)
@@ -2599,7 +2640,6 @@ CPace.Respond
 Input:
 - PRS, password-related string, a byte string
 - public_context, the output of EncodePublicContext, a byte string
-- secret_context, optional secret context, a byte string
 - Ya, public point, received from the initiator
 
 Output:
@@ -2616,8 +2656,8 @@ Parameters:
 Exceptions:
 - CPaceError, raised when an invalid value was encountered in CPace
 
-def Respond(PRS, public_context, secret_context, Ya):
-  CI = DST || secret_context
+def Respond(PRS, public_context, Ya):
+  CI = DST
   g = G.calculate_generator(H, PRS, CI, public_context)
   yb = G.sample_scalar()
   Yb = G.scalar_mult(yb, g)
@@ -2692,25 +2732,25 @@ framing.
 
 ## Public Context Encoding {#public-context-encoding}
 
-The `EncodePublicContext` function (see {{overview}}) encodes four optional
-inputs, the session identifier sid, the party identifiers U and S, and extra
-public information extra, into a single byte string, encoding each with
-`lv_encode`. Each input defaults to None, which is encoded as `lv_encode(b"")`.
+The `EncodePublicContext` function (see {{overview}}) encodes three optional
+inputs, the party identifiers U and S and the transcript hash prev_th of a preceding
+protocol stage, into a single byte string, encoding each with `lv_encode`. Each input
+defaults to None, which is encoded as `lv_encode(b"")`. Applications provide U and S;
+prev_th is set only by CPaceOQUAKE, which calls `EncodePublicContext(prev_th=th1)` for
+its second stage ({{CPaceOQUAKE}}).
 
 ~~~
 EncodePublicContext
 
 Input:
-- sid, optional session identifier, a byte string
 - U and S, optional client and server identifiers, byte strings
-- extra, optional extra public information, a byte string
+- prev_th, optional transcript hash of a preceding protocol stage, a byte string
 
 Output:
 - public_context, the encoded public context, a byte string
 
-def EncodePublicContext(sid=None, U=None, S=None, extra=None):
-  public_context = lv_encode(sid) || lv_encode(U) ||
-                   lv_encode(S) || lv_encode(extra)
+def EncodePublicContext(U=None, S=None, prev_th=None):
+  public_context = lv_encode(U) || lv_encode(S) || lv_encode(prev_th)
   return public_context
 ~~~
 
@@ -2836,7 +2876,7 @@ can define its own framing, including carrying the fields of a single protocol m
 in more than one transport message or PDU. This is possible because no value derived
 by these protocols depends on how a message is framed: every key, confirmation value,
 and transcript hash is computed from individual named fields -- `Ya`, `Yb`, `s`, `T`, `rho`,
-`ct`, `h`, `enc_c`, `k`, `client_confirm`, `server_confirm`, the public and secret contexts --
+`ct`, `h`, `enc_c`, `k`, `client_confirm`, `server_confirm`, the public_context, aad --
 and never from the concatenated message as a whole.
 Re-framing a message therefore cannot change any derived value, and does not
 affect the security analysis of the protocol.

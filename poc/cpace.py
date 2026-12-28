@@ -114,16 +114,16 @@ class G_X25519:
         return x25519.X(y, g)
 
 
-def cpace_init(params, PRS: bytes, public_context: bytes, secret_context: bytes, rng) -> Tuple[Any, bytes]:
-    CI = params.DST + (secret_context or b"")
+def cpace_init(params, PRS: bytes, public_context: bytes, rng) -> Tuple[Any, bytes]:
+    CI = params.DST
     g = params.G.calculate_generator(params.H, PRS, CI, public_context)
     ya = params.G.sample_scalar(rng, "cpace_ya")
     Ya = params.G.scalar_mult(ya, g)
     return (ya, Ya), Ya
 
 
-def cpace_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, Ya: bytes, rng) -> Tuple[bytes, bytes, bytes]:
-    CI = params.DST + (secret_context or b"")
+def cpace_respond(params, PRS: bytes, public_context: bytes, Ya: bytes, rng) -> Tuple[bytes, bytes, bytes]:
+    CI = params.DST
     g = params.G.calculate_generator(params.H, PRS, CI, public_context)
     yb = params.G.sample_scalar(rng, "cpace_yb")
     Yb = params.G.scalar_mult(yb, g)
@@ -158,16 +158,14 @@ def cpace_finish(params, state: Any, public_context: bytes, Yb: bytes) -> Tuple[
 def run_CPace(params, rng: UnsafeDRBG):
     print("CPace")
     PRS = rng.random_bytes(16)
-    public_context = rng.random_bytes(16)
-    secret_context = rng.random_bytes(16)
-    state, Ya = cpace_init(params, PRS, public_context, secret_context, rng)
-    ISK_responder, Yb, th_responder = cpace_respond(params, PRS, public_context, secret_context, Ya, rng)
+    public_context = EncodePublicContext(rng.random_bytes(16), rng.random_bytes(16))
+    state, Ya = cpace_init(params, PRS, public_context, rng)
+    ISK_responder, Yb, th_responder = cpace_respond(params, PRS, public_context, Ya, rng)
     ISK_initiator, th_initiator = cpace_finish(params, state, public_context, Yb)
     assert (ISK_initiator, th_initiator) == (ISK_responder, th_responder)
 
     wrap_print("PRS:", to_hex(PRS))
     wrap_print("public_context:", to_hex(public_context))
-    wrap_print("secret_context:", to_hex(secret_context))
     wrap_print("Ya:", to_hex(Ya))
     wrap_print("Yb:", to_hex(Yb))
     wrap_print("ISK:", to_hex(ISK_responder))
@@ -183,8 +181,8 @@ if __name__ == "__main__":
 
     # A point that yields the neutral element makes either party abort.
     params = cpace_params_default
-    assert_raises(CPaceError, cpace_respond, params, b"PRS", EncodePublicContext(), b"", params.G.I, rng)
-    state, Ya = cpace_init(params, b"PRS", EncodePublicContext(), b"", rng)
+    assert_raises(CPaceError, cpace_respond, params, b"PRS", EncodePublicContext(), params.G.I, rng)
+    state, Ya = cpace_init(params, b"PRS", EncodePublicContext(), rng)
     assert_raises(CPaceError, cpace_finish, params, state, EncodePublicContext(), params.G.I)
 
     # With the same PRS, contexts, and randomness, configurations with different DSTs obtain different keys.
@@ -194,6 +192,6 @@ if __name__ == "__main__":
     keys = []
     for p in (params, other):
         same_rng = UnsafeDRBG(b"same randomness")
-        _, Ya = cpace_init(p, b"PRS", EncodePublicContext(), b"", same_rng)
-        keys.append(cpace_respond(p, b"PRS", EncodePublicContext(), b"", Ya, same_rng)[0])
+        _, Ya = cpace_init(p, b"PRS", EncodePublicContext(), same_rng)
+        keys.append(cpace_respond(p, b"PRS", EncodePublicContext(), Ya, same_rng)[0])
     assert keys[0] != keys[1]

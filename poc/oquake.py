@@ -49,7 +49,7 @@ def oquake_init(params, PRS: bytes, public_context: bytes, secret_context: bytes
     return (effective_PRS, sk, pk, rho, s, T, public_context), init_msg
 
 
-def oquake_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, init_msg: bytes, rng) -> Tuple[bytes, bytes, bytes]:
+def oquake_respond(params, PRS: bytes, public_context: bytes, secret_context: bytes, aad: bytes, init_msg: bytes, rng) -> Tuple[bytes, bytes, bytes]:
     (s, T, rho) = decode_oquake_init(params, init_msg)
 
     effective_PRS = derive_effective_PRS(params, PRS, public_context, secret_context)
@@ -66,7 +66,7 @@ def oquake_respond(params, PRS: bytes, public_context: bytes, secret_context: by
     (k, ct) = params.BUA_sKEM.Encaps(pk, rng)
 
     prk_sk = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" +
-                                s + T + rho + pk + ct + k)
+                                s + T + rho + pk + ct + k + lv_encode(aad))
     h = params.KDF.Expand(prk_sk, params.DST + b"confirm", params.Nkc)
     key = params.KDF.Expand(prk_sk, params.DST + b"key", params.Nkey)
 
@@ -79,7 +79,7 @@ def oquake_respond(params, PRS: bytes, public_context: bytes, secret_context: by
     return resp_msg, key, th
 
 
-def oquake_finish(params, state: Any, resp_msg: bytes, rng) -> Tuple[bytes, bytes]:
+def oquake_finish(params, state: Any, resp_msg: bytes, aad: bytes, rng) -> Tuple[bytes, bytes]:
     (effective_PRS, sk, pk, rho, s, T, public_context) = state
     (ct, h) = decode_oquake_resp(params, resp_msg)
 
@@ -92,7 +92,7 @@ def oquake_finish(params, state: Any, resp_msg: bytes, rng) -> Tuple[bytes, byte
     trace("oquake_th", th)
 
     prk_sk = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" +
-                                s + T + rho + pk + ct + k)
+                                s + T + rho + pk + ct + k + lv_encode(aad))
     h_expected = params.KDF.Expand(prk_sk, params.DST + b"confirm", params.Nkc)
     if h != h_expected:
         return rng.random_bytes(params.Nkey, "random_key"), th
@@ -105,17 +105,17 @@ def oquake_finish(params, state: Any, resp_msg: bytes, rng) -> Tuple[bytes, byte
 def run_OQUAKE(params, rng: UnsafeDRBG):
     print("OQUAKE")
     PRS = rng.random_bytes(16)
-    public_context = EncodePublicContext(rng.random_bytes(16), rng.random_bytes(16), rng.random_bytes(16))
-    secret_context = rng.random_bytes(16)
+    public_context = EncodePublicContext(rng.random_bytes(16), rng.random_bytes(16))
+    aad = rng.random_bytes(16)
 
-    state, init_msg = oquake_init(params, PRS, public_context, secret_context, rng)
-    resp_msg, key_responder, th_responder = oquake_respond(params, PRS, public_context, secret_context, init_msg, rng)
-    key_initiator, th_initiator = oquake_finish(params, state, resp_msg, rng)
+    state, init_msg = oquake_init(params, PRS, public_context, None, rng)
+    resp_msg, key_responder, th_responder = oquake_respond(params, PRS, public_context, None, aad, init_msg, rng)
+    key_initiator, th_initiator = oquake_finish(params, state, resp_msg, aad, rng)
     assert (key_initiator, th_initiator) == (key_responder, th_responder)
 
     wrap_print("PRS:", to_hex(PRS))
     wrap_print("public_context:", to_hex(public_context))
-    wrap_print("secret_context:", to_hex(secret_context))
+    wrap_print("aad:", to_hex(aad))
     wrap_print("init_msg:", to_hex(init_msg))
     wrap_print("resp_msg:", to_hex(resp_msg))
     wrap_print("key:", to_hex(key_responder))
@@ -131,23 +131,30 @@ if __name__ == "__main__":
     run_OQUAKE(params, rng)
 
     # With different passwords, both parties obtain unrelated keys, but the same transcript hash.
-    state, init_msg = oquake_init(params, b"password", EncodePublicContext(), b"", rng)
-    resp_msg, key_responder, th_responder = oquake_respond(params, b"other password", EncodePublicContext(), b"", init_msg, rng)
-    key_initiator, th_initiator = oquake_finish(params, state, resp_msg, rng)
+    state, init_msg = oquake_init(params, b"password", EncodePublicContext(), None, rng)
+    resp_msg, key_responder, th_responder = oquake_respond(params, b"other password", EncodePublicContext(), None, None, init_msg, rng)
+    key_initiator, th_initiator = oquake_finish(params, state, resp_msg, None, rng)
     assert key_initiator != key_responder and th_initiator == th_responder
+
+    # With different aad, both parties obtain unrelated keys. The aad is input only
+    # after the first message, and is not hashed into th.
+    state, init_msg = oquake_init(params, b"password", EncodePublicContext(), None, rng)
+    resp_msg, key_responder, _ = oquake_respond(params, b"password", EncodePublicContext(), None, b"aad", init_msg, rng)
+    assert oquake_finish(params, state, resp_msg, b"other aad", rng)[0] != key_responder
+    assert oquake_finish(params, state, resp_msg, b"aad", rng)[0] == key_responder
 
     # Passwords that HMAC would treat as the same key yield different effective passwords.
     for PRS in [b"pw", b"a" * 65]:
         equivalent = PRS + b"\x00" if len(PRS) < 64 else hashlib.sha256(PRS).digest()
-        assert derive_effective_PRS(params, PRS, EncodePublicContext(), b"") != derive_effective_PRS(params, equivalent, EncodePublicContext(), b"")
+        assert derive_effective_PRS(params, PRS, EncodePublicContext(), None) != derive_effective_PRS(params, equivalent, EncodePublicContext(), None)
 
     # EncodePublicContext fails if a field or its output is longer than 65535 bytes.
     assert_raises(ValueError, EncodePublicContext, b"x" * 65536)
     assert_raises(ValueError, EncodePublicContext, b"x" * 40000, b"y" * 40000)
 
     # Messages of the wrong length are rejected.
-    assert_raises(ValueError, oquake_respond, params, b"password", EncodePublicContext(), b"", init_msg[:-1], rng)
-    assert_raises(ValueError, oquake_finish, params, state, resp_msg + b"\x00", rng)
+    assert_raises(ValueError, oquake_respond, params, b"password", EncodePublicContext(), None, None, init_msg[:-1], rng)
+    assert_raises(ValueError, oquake_finish, params, state, resp_msg + b"\x00", None, rng)
 
     # A BUA-sKEM with a zero-length rho, as for FrodoKEM and Kopis, masks the whole
     # public key. This wraps ML-BUA-sKEM-1024 only to exercise that code path.
@@ -168,7 +175,7 @@ if __name__ == "__main__":
 
     unsplit = copy.copy(params)
     unsplit.BUA_sKEM = UnsplitBUASKEM()
-    state, init_msg = oquake_init(unsplit, b"password", EncodePublicContext(), b"", rng)
+    state, init_msg = oquake_init(unsplit, b"password", EncodePublicContext(), None, rng)
     assert len(init_msg) == unsplit.Nr + unsplit.BUA_sKEM.Npk
-    resp_msg, key_responder, th_responder = oquake_respond(unsplit, b"password", EncodePublicContext(), b"", init_msg, rng)
-    assert oquake_finish(unsplit, state, resp_msg, rng) == (key_responder, th_responder)
+    resp_msg, key_responder, th_responder = oquake_respond(unsplit, b"password", EncodePublicContext(), None, None, init_msg, rng)
+    assert oquake_finish(unsplit, state, resp_msg, None, rng) == (key_responder, th_responder)
