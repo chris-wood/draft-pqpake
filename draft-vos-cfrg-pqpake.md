@@ -730,6 +730,22 @@ and expensive cryptographic hash function with the following API:
 and salt `salt`, hardening it against offline dictionary attacks. This function also
 needs to satisfy collision resistance. The output is a string of L bytes.
 
+The configurations in this document use Argon2id {{!ARGON2=RFC9106}} as the KSF, with the
+parameters of its SECOND RECOMMENDED option ({{Section 4 of ARGON2}}): m = 2^16 KiB of
+memory, t = 3 passes, and p = 4 lanes. For Argon2id with memory m, t passes, and p lanes,
+`Stretch(msg, salt, L)` is `Argon2(P = msg, S = salt, p, T = L, m, t, v = 0x13, K = "",
+X = "", y = 2)` as defined in {{Section 3.2 of ARGON2}}. The KSF remains a configuration
+parameter, so that a configuration with a different KSF or different KSF parameters can
+be defined if Argon2id or its parameters need to change ({{configurations}}). A different
+choice of KSF parameters always results in a different configuration identifier, and
+therefore a different DST.
+
+Some deployments may want to choose KSF parameters per user, e.g., to raise them over
+time. Such parameters would have to reach the client, e.g., together with the salt, and
+the client would need to enforce a minimum that it does not go below, since an attacker
+that can change the parameters can weaken them. This document does not specify such a
+mechanism.
+
 # Overview {#overview}
 
 This document specifies four PAKE protocols:
@@ -1903,7 +1919,8 @@ This section gives RECOMMENDED configurations for each of the four protocols spe
 The preferred configuration of each protocol uses ML-KEM-1024 in OQUAKE, which provides a larger security margin ({{params-oquake}}).
 Where CPace is used, it uses X25519, CPace's primary recommended suite, and CPaceOQUAKE+ uses X-Wing as the password confirmation KEM.
 The configurations with ML-KEM-768 can be considered when the bandwidth cost would otherwise be too high.
-Each configuration has an identifier containing the protocol name, CPace group (if any), BUA-sKEM, and password confirmation KEM (if any), each in lowercase and without punctuation.
+Each configuration has an identifier containing the protocol name, CPace group (if any), BUA-sKEM, and password confirmation KEM (if any), each in lowercase and without punctuation, followed for the augmented protocols by the KSF and its parameters, e.g., `argon2id-m65536-t3-p4` for Argon2id with m = 65536 KiB, t = 3 passes, and p = 4 lanes.
+Since the identifier determines the DST, which enters every KDF and KSF input, this binds the configuration's components and parameters, including the KSF parameters, without sending them.
 
 The configurations are nested in the same way as the protocols themselves.
 Each names only the components the protocol uses, and a protocol that builds on another inherits that protocol's entries.
@@ -1967,25 +1984,25 @@ same ML-KEM parameter set in OQUAKE and for password confirmation.
 
 This is the preferred configuration ({{params-oquake}}).
 
-- Identifier: `oquakeplus-mlbuaskem1024-mlkem1024`
+- Identifier: `oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4`
 - BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: ML-KEM-1024 {{FIPS203}}, where Nseed = 64, Nct = 1568, and Npk = 1568.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 9df465c7995074c5e7109414fc5fbb55a4b085d07e2804ee62e9b77c32cc01d8
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: bba4190ff7865bc8b32e32315b108833dcb6a104adacff28b83648310b718546
 
 ### OQUAKE+ with ML-KEM-768 {#config-oquakeplus-mlbuaskem768-mlkem768}
 
 This configuration can be considered when the bandwidth cost would otherwise be too high.
 
-- Identifier: `oquakeplus-mlbuaskem768-mlkem768`
+- Identifier: `oquakeplus-mlbuaskem768-mlkem768-argon2id-m65536-t3-p4`
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: ML-KEM-768 {{FIPS203}}, where Nseed = 64, Nct = 1088, and Npk = 1184.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1) {{!SCRYPT=RFC7914}}
-- DST: 42f3aad125f1d7cba6469d87a6e40bf5d4a647d7a74de9e64cb404474641e29f
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: 9f7009c63de2e20934ac4370c57f7aae3ab20be5cbc6bdc943f6a8bda37e9133
 
 ## CPaceOQUAKE {#config-cpaceoquake}
 
@@ -2021,7 +2038,7 @@ This corresponds to the `oquake-mlbuaskem768` configuration.
 
 ### CPaceOQUAKE with P-384 and ML-KEM-1024 {#config-cpaceoquake-p384-mlbuaskem1024}
 
-This configuration uses P-384, the curve of the hybrid KEM in `cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384`.
+This configuration uses P-384, the curve of the hybrid KEM in `cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384-argon2id-m65536-t3-p4`.
 This corresponds to the `oquake-mlbuaskem1024` configuration.
 
 - Identifier: `cpaceoquake-p384-mlbuaskem1024`
@@ -2044,7 +2061,7 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem1024` configuration.
 Note that it requires both ML-KEM-1024 and ML-KEM-768.
 The latter is used by X-Wing.
 
-- Identifier: `cpaceoquakeplus-x25519-mlbuaskem1024-xwing`
+- Identifier: `cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
 - Ny: 32
@@ -2052,15 +2069,15 @@ The latter is used by X-Wing.
 - PAKE-KDF: HKDF-SHA-256
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 026279b36eab750f6198447e2050773c59ed3ad33b852aa4edb1eda24904c331
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: 2aa1c3986d21ba7e5097438f68e5cb3e0d3ad93dc957b87bef4b487399fee2ff
 
 ### CPaceOQUAKE+ with P-384, ML-KEM-1024, and MLKEM1024-P384 {#config-cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384}
 
 This configuration can be considered when a single ML-KEM parameter set and a single curve are preferred: it uses ML-KEM-1024 and P-384 throughout.
 This corresponds to the `cpaceoquake-p384-mlbuaskem1024` configuration.
 
-- Identifier: `cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384`
+- Identifier: `cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384-argon2id-m65536-t3-p4`
 - CPace-Group: CPACE-P384_XMD:SHA-384_SSWU_NU_-SHA384 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-384
 - Ny: 97
@@ -2068,15 +2085,15 @@ This corresponds to the `cpaceoquake-p384-mlbuaskem1024` configuration.
 - PAKE-KDF: HKDF-SHA-256
 - KEM: MLKEM1024-P384 {{CONCRETE-HYBRID-KEMS}}, where Nseed = 32, Nct = 1665, and Npk = 1665.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 2c78b145fe7bbbfdbdaafe3b0816bfdddcdc3f8cdefc0aecd0a5e6e9889dbc0a
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: 927274a9f89818ca88f5d68793c88344989218e848d15a46f947c3666b252e1c
 
 ### CPaceOQUAKE+ with X25519, ML-KEM-768, and X-Wing {#config-cpaceoquakeplus-x25519-mlbuaskem768-xwing}
 
 This configuration can be considered when the bandwidth cost would otherwise be too high.
 This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 
-- Identifier: `cpaceoquakeplus-x25519-mlbuaskem768-xwing`
+- Identifier: `cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4`
 - CPace-Group: CPACE-X25519-SHA512 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-512
 - Ny: 32
@@ -2084,8 +2101,8 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 - PAKE-KDF: HKDF-SHA-256
 - KEM: X-Wing {{XWING}}, where Nseed = 32, Nct = 1120, and Npk = 1216.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: f9e3180dd0c92c50b7c4184aea0b3f68a31a62cd6fe5e0c85a4dc3b846e8de58
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: 90df917f00ba1fd72784641c45917f8cbbe11429191b29f278add3443943f2f9
 
 
 ## Defining New Configurations
@@ -2098,7 +2115,10 @@ Other documents can define configurations as needed for their use case, subject 
    as listed in the corresponding subsection above.
 4. A configuration's identifier MUST be distinct from the identifier of any other
    configuration, and its DST MUST be the SHA3-256 hash of its identifier, as for the
-   configurations in this document. Since no registry enforces this, a configuration
+   configurations in this document. A configuration that differs from another in any
+   component or parameter, including the parameters of the KSF, MUST have a different
+   identifier. The identifier of an augmented configuration names its KSF and the KSF's
+   parameters. Since no registry enforces this, a configuration
    defined in another document SHOULD use an identifier that starts with a name unique
    to that document.
 5. A configuration MUST meet the following minimums, which follow from the analysis in {{params}}:
@@ -2116,7 +2136,7 @@ Using the same ML-KEM parameter set in OQUAKE and in the password confirmation K
 
 For instance, one possible additional configuration for CPaceOQUAKE+ uses P-256 throughout:
 
-- Identifier: `cpaceoquakeplus-p256-mlbuaskem768-mlkem768p256`
+- Identifier: `cpaceoquakeplus-p256-mlbuaskem768-mlkem768p256-argon2id-m65536-t3-p4`
 - CPace-Group: CPACE-P256_XMD:SHA-256_SSWU_NU_-SHA256 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-256
 - Ny: 65
@@ -2124,8 +2144,8 @@ For instance, one possible additional configuration for CPaceOQUAKE+ uses P-256 
 - PAKE-KDF: HKDF-SHA-256
 - KEM: MLKEM768-P256 {{CONCRETE-HYBRID-KEMS}}, where Nseed = 32, Nct = 1153, and Npk = 1249.
 - PC-KDF: HKDF-SHA-256
-- PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 08f130117b56aaf9e85923470a5bfb66c145be75345dceb18c03058b18f8369c
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: b0149c512b7795c114f6bbacbc4a54007aaef8428fa2e21b0bfc63d5215c1669
 
 # Implementation Considerations
 
@@ -2912,8 +2932,8 @@ that keep each PDU within the limit, rather than expecting a net saving.
 
 The following table gives the size in octets of each protocol message under the
 RECOMMENDED configurations of CPaceOQUAKE+ ({{config-cpaceoquakeplus}}), excluding any
-framing added by the transport. The columns correspond to `cpaceoquakeplus-x25519-mlbuaskem1024-xwing`,
-`cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384`, and `cpaceoquakeplus-x25519-mlbuaskem768-xwing`, respectively.
+framing added by the transport. The columns correspond to `cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4`,
+`cpaceoquakeplus-p384-mlbuaskem1024-mlkem1024p384-argon2id-m65536-t3-p4`, and `cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4`, respectively.
 Messages msg1 to msg3 are also the messages of the corresponding CPaceOQUAKE configurations. Sizes
 for the other configurations follow from their respective field lengths.
 
@@ -2974,10 +2994,10 @@ This test vector uses the configuration `oquake-mlbuaskem1024`.
 
 ## OQUAKE+ {#tv-oquakeplus}
 
-This test vector uses the configuration `oquakeplus-mlbuaskem1024-mlkem1024`.
+This test vector uses the configuration `oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4`.
 The message reg_msg is the registration message ({{registration-message-encoding}}).
 
-{::include poc/vectors/oquakeplus-mlbuaskem1024-mlkem1024.md}
+{::include poc/vectors/oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4.md}
 
 ## CPaceOQUAKE {#tv-cpaceoquake}
 
@@ -2987,33 +3007,33 @@ This test vector uses the configuration `cpaceoquake-x25519-mlbuaskem1024`.
 
 ## CPaceOQUAKE+ {#tv-cpaceoquakeplus}
 
-These test vectors use the configuration `cpaceoquakeplus-x25519-mlbuaskem1024-xwing`.
+These test vectors use the configuration `cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4`.
 The message reg_msg is the registration message ({{registration-message-encoding}}).
 
 ### Successful Run {#tv-cpaceoquakeplus-success}
 
-{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing.md}
+{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4.md}
 
 ### Incorrect server_confirm
 
 This test vector uses the inputs, randomness, and messages msg1 to msg4 of {{tv-cpaceoquakeplus-success}}.
 A server that receives the following msg5 raises an AuthenticationError.
 
-{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-incorrect-server-confirm.md}
+{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4-incorrect-server-confirm.md}
 
 ### Wrong Password
 
 In this test vector, the client runs the protocol with client_PRS instead of the registered PRS.
 OQUAKE.Finish at the server returns random_key, and the client raises an AuthenticationError on receipt of msg4.
 
-{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-wrong-password.md}
+{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4-wrong-password.md}
 
 ### Neutral Element
 
 A server that receives the following msg1, in which Ya is the neutral element of G_X25519, raises a CPaceError, regardless of its other inputs.
 {{CPACE}} lists further points for which CPace must abort.
 
-{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-neutral-element.md}
+{::include poc/vectors/cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4-neutral-element.md}
 
 <!--
 # Acknowledgments

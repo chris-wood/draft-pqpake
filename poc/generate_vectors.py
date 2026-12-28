@@ -333,7 +333,7 @@ def write_rendering(name, vector):
 if __name__ == "__main__":
     os.makedirs(OUTPUT, exist_ok=True)
     for name in os.listdir(OUTPUT):
-        if name.endswith(".md"):
+        if name.endswith(".md") or name.endswith(".json"):
             os.remove(os.path.join(OUTPUT, name))
 
     ml_bua_skem = [ml_bua_skem_vector(MLBUASKEM768()), ml_bua_skem_vector(MLBUASKEM1024())]
@@ -344,9 +344,9 @@ if __name__ == "__main__":
         write_rendering(vector["name"].lower(), vector)
 
     for identifier, generate in [("oquake-mlbuaskem1024", lambda i: [oquake_vector(i)]),
-                                 ("oquakeplus-mlbuaskem1024-mlkem1024", lambda i: [oquakeplus_vector(i)]),
+                                 ("oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4", lambda i: [oquakeplus_vector(i)]),
                                  ("cpaceoquake-x25519-mlbuaskem1024", lambda i: [cpaceoquake_vector(i)]),
-                                 ("cpaceoquakeplus-x25519-mlbuaskem1024-xwing", cpaceoquakeplus_vectors)]:
+                                 ("cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4", cpaceoquakeplus_vectors)]:
         vectors = generate(identifier)
         with open(os.path.join(OUTPUT, identifier + ".json"), "w") as f:
             json.dump(to_json({"configuration": identifier, "vectors": vectors}), f, indent=2)

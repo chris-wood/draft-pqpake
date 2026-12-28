@@ -6,7 +6,7 @@ the standard library. It is slow, does not run in constant time, and is not
 suitable for production use.
 
 - `make test` runs the self-tests of the modules.
-- `make check` checks ML-KEM, X-Wing, CPace, HKDF, and scrypt against their
+- `make check` checks ML-KEM, X-Wing, CPace, HKDF, and Argon2id against their
   published test vectors, downloading those of ML-KEM, X-Wing, and CPace once
   into `.cache/`.
 - `make vectors` generates the test vectors of the specification into
@@ -16,6 +16,9 @@ suitable for production use.
 
 In the test vectors, byte strings are encoded in hexadecimal, and the Kemeleon
 randomness `kemeleon_m` of each polynomial is an integer in decimal.
+
+`argon2.py` implements Argon2id (RFC 9106) in pure Python, which takes
+about half a minute per evaluation with the parameters of the configurations.
 
 `mlkem.py`, `x25519.py`, and `xwing.py` are taken from the reference
 specifications of FIPS 203 (https://github.com/bwesterb/draft-schwabe-cfrg-kyber)

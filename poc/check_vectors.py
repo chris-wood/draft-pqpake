@@ -1,7 +1,7 @@
 """
 Checks the primitives of this proof of concept against their published test
 vectors. The vector files of ML-KEM, X-Wing, and CPace are downloaded once, at
-pinned commits, into .cache/; the short vectors of RFC 5869 and RFC 7914 are
+pinned commits, into .cache/; the short vectors of RFC 5869 and RFC 9106 are
 included below.
 """
 
@@ -12,6 +12,7 @@ import urllib.request
 
 import hashlib
 
+import argon2
 import cpace
 import deps
 import mlkem
@@ -46,17 +47,10 @@ HKDF_SHA256_VECTORS = [
      "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8"),
 ]
 
-# Test vectors of Section 12 of RFC 7914 (scrypt): P, S, N, r, p, DK
-SCRYPT_VECTORS = [
-    (b"", b"", 16, 1, 1,
-     "77d6576238657b203b19ca42c18a0497f16b4844e3074ae8dfdffa3fede21442"
-     "fcd0069ded0948f8326a753a0fc81f17e8d3e0fb2e0d3628cf35e20c38d18906"),
-    (b"password", b"NaCl", 1024, 8, 16,
-     "fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162"
-     "2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640"),
-    (b"pleaseletmein", b"SodiumChloride", 16384, 8, 1,
-     "7023bdcb3afd7348461c06cd81fd38ebfda8fbba904f8e3ea9b543f6545da1f2"
-     "d5432955613f0fcf62d49705242a9af9e61e85dc0d651e40dfcf017b45575887"),
+# The Argon2id test vector of Section 5.3 of RFC 9106: P, S, K, X, p, T, m, t, tag
+ARGON2ID_VECTORS = [
+    (b"\x01" * 32, b"\x02" * 16, b"\x03" * 8, b"\x04" * 12, 4, 32, 32, 3,
+     "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659"),
 ]
 
 MLKEM_PARAMS = {
@@ -173,21 +167,21 @@ def check_hkdf():
     return passed, failed
 
 
-def check_scrypt():
+def check_argon2id():
     passed = failed = 0
-    for P, S, N, r, p, dk in SCRYPT_VECTORS:
-        if deps.Scrypt(N, r, p).Stretch(P, S, 64) == bytes.fromhex(dk):
+    for P, S, K, X, p, T, m, t, tag in ARGON2ID_VECTORS:
+        if argon2.argon2id(P, S, p, T, m, t, K, X) == bytes.fromhex(tag):
             passed += 1
         else:
             failed += 1
-            print("scrypt failed:", P)
+            print("Argon2id failed:", tag)
     return passed, failed
 
 
 if __name__ == "__main__":
     total_failed = 0
     for name, check in [("ML-KEM", check_mlkem), ("X-Wing", check_xwing), ("CPace", check_cpace),
-                        ("HKDF", check_hkdf), ("scrypt", check_scrypt)]:
+                        ("HKDF", check_hkdf), ("Argon2id", check_argon2id)]:
         passed, failed = check()
         total_failed += failed
         print(f"{name}: {passed} passed, {failed} failed")
