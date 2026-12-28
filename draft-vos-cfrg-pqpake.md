@@ -556,14 +556,14 @@ satisfy the following:
   BUA-sKEM is binary ({{deps-BUA-sKEM}});
 - the statistical distance between an encoded public key and a uniform byte string is at
   most 2^-128, as required in {{params-oquake}}; and
-- `Encode` runs in constant time, performs no rejection sampling, and cannot fail, because
-  in the PAKEs described in this specification the encoding is applied to secret-dependent
-  keys ({{timing-and-tempo}}). If `Encode` is randomized, its randomness MUST be kept secret.
+- `Encode` and `Decode` run in constant time with respect to the encapsulation key, its
+  encoding, and any encoding randomness, and `Encode` can encode every encapsulation key
+  and cannot fail, because in the PAKEs described in this specification the encoding is
+  applied to secret-dependent keys ({{timing-and-tempo}}). If `Encode` is randomized, its
+  randomness MUST be kept secret.
 
-These requirements deliberately rule out rejection-sampling encodings such as Kemeleon's
-`EncodeEkR`: because the encoding is applied to secret-dependent keys, an encoding that performs
-rejection sampling or that can fail on some encapsulation keys would leak information about those
-keys through its timing or failure behavior.
+Encodings that use rejection sampling, such as Kemeleon's `EncodeEkR`, do not meet the
+last requirement as stated, and using one would require additional security analysis.
 
 A base KEM whose public keys are already uniform byte strings -- for example FrodoKEM
 {{FRODOKEM}}, whose power-of-two modulus makes its packed public keys uniform, or Kopis
@@ -582,9 +582,9 @@ below.
 
 Because ML-KEM's encapsulation keys are not uniform, ML-BUA-sKEM instantiates the public-key
 encoding with Kemeleon {{KEMELEON}}: `Encode` is `Kemeleon.EncodeEk` and `Decode` is
-`Kemeleon.DecodeEk`. For this reason, ML-BUA-sKEM uses `Kemeleon.EncodeEk`, which performs
-no rejection sampling and cannot fail, rather than the rejection-sampling variant
-`Kemeleon.EncodeEkR`. `Kemeleon.EncodeEk` is randomized, and its randomness MUST be
+`Kemeleon.DecodeEk`, and both MUST run in constant time as required above.
+`Kemeleon.EncodeEk` can encode every encapsulation key and cannot fail. It is randomized,
+and its randomness MUST be
 kept secret {{KEMELEON}}. ML-BUA-sKEM sets Kemeleon's statistical distance parameter
 Kemeleon.t to 132, which bounds the statistical distance between an encoded public key
 and a uniform byte string as required in {{params-oquake}}.
@@ -2102,14 +2102,16 @@ Using the same ML-KEM parameter set in OQUAKE and in the password confirmation K
 
 For instance, one possible additional configuration for CPaceOQUAKE+ uses P-256 throughout:
 
+- Identifier: `cpaceoquakeplus-p256-mlbuaskem768-mlkem768p256`
 - CPace-Group: CPACE-P256_XMD:SHA-256_SSWU_NU_-SHA256 {{Section 5 of CPACE}}
 - CPace-Hash: SHA-256
+- Ny: 65
 - BUA-sKEM: ML-BUA-sKEM-768 ({{tab-ml-bua-skem}})
 - PAKE-KDF: HKDF-SHA-256
 - KEM: MLKEM768-P256 {{CONCRETE-HYBRID-KEMS}}, where Nseed = 32, Nct = 1153, and Npk = 1249.
 - PC-KDF: HKDF-SHA-256
 - PC-KSF: scrypt(N = 32768, r = 8, p = 1)
-- DST: 38a518ec4b20d388f06504e78d6307b000f11e82fa3e5ff575b526129cf70953
+- DST: 08f130117b56aaf9e85923470a5bfb66c145be75345dceb18c03058b18f8369c
 
 # Implementation Considerations
 
@@ -2348,6 +2350,12 @@ compare it against the known timing target.
 
 The Tempo fix addresses this issue by ensuring that input to SampleNTT is not
 secret-dependent.
+
+The Kemeleon encoding in ML-BUA-sKEM ({{ML-BUA-sKEM}}) raises the same issue, because
+OQUAKE password-encrypts the encoded public key: if the time taken by `Kemeleon.EncodeEk`
+or `Kemeleon.DecodeEk` depended on the key, an attacker could compare it against the timing
+of candidate public keys obtained as in the steps above. Both functions therefore run in
+constant time.
 
 The PAKE-to-aPAKE transformation ({{apake-transform}}) faces a similar issue.
 The client derives its KEM key pair from a seed that is derived from the password, and for the ML-KEM-based KEMs in this document, both key derivation and decapsulation expand a matrix derived from that seed using variable-time rejection sampling.
