@@ -5,10 +5,10 @@
 Network Working Group                                             J. Vos
 Internet-Draft                                               Apple, Inc.
 Intended status: Informational                                S. Jarecki
-Expires: 21 June 2027                   University of California, Irvine
+Expires: 1 July 2027                    University of California, Irvine
                                                               C. A. Wood
                                                               Cloudflare
-                                                        18 December 2026
+                                                        28 December 2026
 
 
         Hybrid Post-Quantum Password Authenticated Key Exchange
@@ -63,7 +63,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 21 June 2027.
+   This Internet-Draft will expire on 1 July 2027.
 
 Copyright Notice
 
@@ -523,7 +523,9 @@ Table of Contents
    time operations on rho without revealing information about the secret
    key.  We use Nrho to denote the byte-length of rho and Nt to denote
    the byte-length of ut.  We use Combine(ut, rho) -> pk to refer to the
-   inverse operation of Split.
+   inverse operation of Split.  A BUA-sKEM whose public keys can be
+   processed entirely in constant time can use a zero-length rho, i.e.,
+   Nrho = 0, in which case ut is the entire public key (Section 4.2.1).
 
    In the remainder of this specification, we abbreviate 'splittable
    binary UPK-ANO-KEM' as BUA-sKEM.  A BUA-sKEM is constructed from a
@@ -567,16 +569,16 @@ Table of Contents
       uniform byte string is at most 2^-128, as required in
       Appendix A.2; and
 
-   *  Encode runs in constant time, performs no rejection sampling, and
-      cannot fail, because in the PAKEs described in this specification
-      the encoding is applied to secret-dependent keys (Section 11.6).
-      If Encode is randomized, its randomness MUST be kept secret.
+   *  Encode and Decode run in constant time with respect to the
+      encapsulation key, its encoding, and any encoding randomness, and
+      Encode can encode every encapsulation key and cannot fail, because
+      in the PAKEs described in this specification the encoding is
+      applied to secret-dependent keys (Section 11.6).  If Encode is
+      randomized, its randomness MUST be kept secret.
 
-   These requirements deliberately rule out rejection-sampling encodings
-   such as Kemeleon's EncodeEkR: because the encoding is applied to
-   secret-dependent keys, an encoding that performs rejection sampling
-   or that can fail on some encapsulation keys would leak information
-   about those keys through its timing or failure behavior.
+   Encodings that use rejection sampling, such as Kemeleon's EncodeEkR,
+   do not meet the last requirement as stated, and using one would
+   require additional security analysis.
 
    A base KEM whose public keys are already uniform byte strings -- for
    example FrodoKEM [FRODOKEM], whose power-of-two modulus makes its
@@ -586,26 +588,30 @@ Table of Contents
    regression: the encoded public keys are exactly the base KEM's public
    keys, so the statistical distance term in Appendix A.2 is zero.
 
-   Such a base KEM must still provide the splittable property
-   (Section 4.2) by supplying its own Split and Combine.  For FrodoKEM,
-   the public key is the public seed seedA, from which the matrix A is
-   derived, together with the secret-dependent part b.  Because seedA is
-   sampled independently of the secret key, Split returns it as the
-   secret-key-independent part rho and returns b as ut, and Combine
-   reassembles the public key from the two.  The byte offsets at which
-   rho appears are specific to the base KEM and need not match those
-   used by ML-BUA-sKEM below.
+   Such a base KEM must still provide Split and Combine (Section 4.2).
+   For FrodoKEM and Kopis, Split returns the entire public key as ut and
+   a zero-length rho, and Combine(ut, rho) returns ut, so that Nrho = 0
+   and Nt = Npk. OQUAKE then masks the whole public key, including the
+   public seed from which the base KEM derives its matrix, as in NoIC
+   [ABJ25].  This is possible because these KEMs expand that seed in
+   constant time, without rejection sampling, so no timing leak about
+   the seed has to be avoided (Section 11.6).  It also keeps the seed
+   out of the attacker's control: in an active attack, the seed of the
+   public key that the responder encapsulates to is masked together with
+   the rest of the key, so the attacker cannot choose it without knowing
+   the password (Appendix A.2).  A base KEM that splits off its seed in
+   the clear, as ML-BUA-sKEM does, relies instead on the analysis in
+   [TEMPO].
 
    Because ML-KEM's encapsulation keys are not uniform, ML-BUA-sKEM
    instantiates the public-key encoding with Kemeleon [KEMELEON]: Encode
-   is Kemeleon.EncodeEk and Decode is Kemeleon.DecodeEk.  For this
-   reason, ML-BUA-sKEM uses Kemeleon.EncodeEk, which performs no
-   rejection sampling and cannot fail, rather than the rejection-
-   sampling variant Kemeleon.EncodeEkR.  Kemeleon.EncodeEk is
-   randomized, and its randomness MUST be kept secret [KEMELEON].  ML-
-   BUA-sKEM sets Kemeleon's statistical distance parameter Kemeleon.t to
-   132, which bounds the statistical distance between an encoded public
-   key and a uniform byte string as required in Appendix A.2.  Because
+   is Kemeleon.EncodeEk and Decode is Kemeleon.DecodeEk, and both MUST
+   run in constant time as required above.  Kemeleon.EncodeEk can encode
+   every encapsulation key and cannot fail.  It is randomized, and its
+   randomness MUST be kept secret [KEMELEON].  ML-BUA-sKEM sets
+   Kemeleon's statistical distance parameter Kemeleon.t to 132, which
+   bounds the statistical distance between an encoded public key and a
+   uniform byte string as required in Appendix A.2.  Because
    Kemeleon.EncodeEk leaves the final 32 bytes (rho) of the encoding
    untouched, the resulting uniform public key remains splittable in the
    same way as the underlying ML-KEM public key.
@@ -2312,10 +2318,14 @@ def ResponderFinish(state, msg5):
    For instance, one possible additional configuration for CPaceOQUAKE+
    uses P-256 throughout:
 
+   *  Identifier: cpaceoquakeplus-p256-mlbuaskem768-mlkem768p256
+
    *  CPace-Group: CPACE-P256_XMD:SHA-256_SSWU_NU_-SHA256 Section 5 of
       [CPACE]
 
    *  CPace-Hash: SHA-256
+
+   *  Ny: 65
 
    *  BUA-sKEM: ML-BUA-sKEM-768 (Table 1)
 
@@ -2329,7 +2339,7 @@ def ResponderFinish(state, msg5):
    *  PC-KSF: scrypt(N = 32768, r = 8, p = 1)
 
    *  DST:
-      38a518ec4b20d388f06504e78d6307b000f11e82fa3e5ff575b526129cf70953
+      08f130117b56aaf9e85923470a5bfb66c145be75345dceb18c03058b18f8369c
 
 10.  Implementation Considerations
 
@@ -2625,7 +2635,17 @@ def ResponderFinish(state, msg5):
        public key and compare it against the known timing target.
 
    The Tempo fix addresses this issue by ensuring that input to
-   SampleNTT is not secret-dependent.
+   SampleNTT is not secret-dependent.  A BUA-sKEM whose seed expansion
+   runs in constant time, such as one based on FrodoKEM or Kopis, does
+   not need this fix and uses Nrho = 0 instead, so that OQUAKE masks its
+   entire public key (Section 4.2.1).
+
+   The Kemeleon encoding in ML-BUA-sKEM (Section 4.2.1) raises the same
+   issue, because OQUAKE password-encrypts the encoded public key: if
+   the time taken by Kemeleon.EncodeEk or Kemeleon.DecodeEk depended on
+   the key, an attacker could compare it against the timing of candidate
+   public keys obtained as in the steps above.  Both functions therefore
+   run in constant time.
 
    The PAKE-to-aPAKE transformation (Section 8.1) faces a similar issue.
    The client derives its KEM key pair from a seed that is derived from
@@ -3061,12 +3081,15 @@ A.2.  Parameters for OQUAKE
       number of seeds tried by the attacker because they may pick the
       most favorable of many matrices.  We are not aware of any attacks
       that benefit from this choice, but we choose to be conservative in
-      this regard.  As a margin in case such an attack is found, this
-      document prefers configurations that use ML-KEM-1024 (Section 9):
-      without tightening this term, ML-KEM-1024 still achieves
-      approximately 118 bits of security against classical and 104 bits
-      against quantum attackers, compared with 86 and 75 bits for ML-
-      KEM-768, respectively.
+      this regard.  This term does not apply to a BUA-sKEM with Nrho =
+      0, such as one based on FrodoKEM or Kopis (Section 4.2.1), since
+      the seed is masked together with the rest of the public key.  As a
+      margin in case such an attack is found, this document prefers
+      configurations that use ML-KEM-1024 (Section 9): without
+      tightening this term, ML-KEM-1024 still achieves approximately 118
+      bits of security against classical and 104 bits against quantum
+      attackers, compared with 86 and 75 bits for ML-KEM-768,
+      respectively.
 
    *  Public key encoding: the public key uniformity advantage also
       includes the statistical distance between encoded KEM public keys
