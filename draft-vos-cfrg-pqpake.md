@@ -2184,7 +2184,7 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 ## Configurations with KDF-TurboSHAKE256 {#config-turboshake}
 
 The following configurations are the preferred configurations of OQUAKE and OQUAKE+, with
-KDF-TurboSHAKE256 ({deps-symmetric}) in place of HKDF-SHA-256 for every KDF of the
+KDF-TurboSHAKE256 ({{deps-symmetric}}) in place of HKDF-SHA-256 for every KDF of the
 configuration. They suit implementations that prefer to use only SHA-3-based primitives,
 apart from the BLAKE2b used inside Argon2id.
 
