@@ -705,35 +705,88 @@ def Decaps(ct, sk):
 
 A Key Derivation Function (KDF) is a function that takes some source of initial
 keying material and uses it to derive one or more cryptographically strong keys.
-This specification uses a KDF with the following API and parameters:
+Like HPKE {{?HPKE=I-D.ietf-hpke-hpke}}, this specification supports two kinds of KDF:
 
-- Extract(salt, ikm): Extract a pseudorandom key of fixed length `Nx` bytes from
-  input keying material `ikm` and an optional byte string `salt`.
-- Expand(prk, info, L): Expand a pseudorandom key `prk` using the optional string `info`
-  into `L` bytes of output keying material.
-- Nx: The output size of the `Extract()` function in bytes.
+- A two-stage KDF, such as HKDF {{!RFC5869}}, provides two functions:
+  - Extract(salt, ikm): Extract a pseudorandom key of fixed length `Nx` bytes from
+    input keying material `ikm` and an optional byte string `salt`.
+  - Expand(prk, info, L): Expand a pseudorandom key `prk` using the optional string `info`
+    into `L` bytes of output keying material.
+- A one-stage KDF, such as one built on an extendable-output function, provides a single function:
+  - Derive(ikm, L): Derive an `L`-byte value from the input keying material `ikm`.
+
+Each KDF also has a parameter Nx, the length in bytes of the fixed-length values that
+the protocols derive with Extract, such as the transcript hash ({{overview}}).
+
+The protocols in this document call three functions of the KDF: Extract, Expand, and DeriveKey.
+Extract derives a fixed-length value of Nx bytes, such as a transcript hash, Expand derives a key
+from a key that is already uniformly random, and DeriveKey derives a key from a salt and
+input keying material in one step:
+
+- DeriveKey(salt, ikm, info, L): Derive `L` bytes of output keying material from `salt`, `ikm`,
+  and `info`.
+
+For a two-stage KDF, DeriveKey is defined from Extract and Expand:
+
+~~~
+def DeriveKey(salt, ikm, info, L):
+  return Expand(Extract(salt, ikm), info, L)
+~~~
+
+An implementation can compute `Extract(salt, ikm)` once and reuse it for each call of DeriveKey
+with the same `salt` and `ikm`, which gives the same output.
+
+For a one-stage KDF, each of the three functions is a single call of Derive:
+
+~~~
+def DeriveKey(salt, ikm, info, L):
+  return Derive(lv_encode(salt) || lv_encode(info) || I2OSP(L, 2) || ikm, L)
+
+def Extract(salt, ikm):
+  return DeriveKey(salt, ikm, "", Nx)
+
+def Expand(prk, info, L):
+  return DeriveKey(prk, "", info, L)
+~~~
+
+Here `I2OSP(L, 2)` is the two-byte, big-endian encoding of L, so L MUST NOT exceed 65535.
+As in HPKE, L is encoded in the input because the outputs of an extendable-output function
+for the same input and different lengths are prefixes of each other.
+The input keying material comes last and is not length-prefixed, since it can be longer than
+lv_encode allows, e.g., when it contains a KEM public key and ciphertext together with aad;
+every field before it has a known length, so the encoding remains injective.
 
 Where an input to a KDF or KSF concatenates several fields, each variable-length field is encoded with `lv_encode`, so that distinct field values always yield distinct inputs.
 Variable-length values are never used as the salt of `Extract`, since HMAC, which HKDF uses, maps some distinct keys to the same key, e.g., keys that differ only in trailing zero bytes.
 
 The security analysis of the protocols in this document models the KDF as a random
-oracle. The KDF MUST therefore be one that is reasonably modeled as a random oracle,
-such as HKDF {{!RFC5869}} instantiated with SHA-256.
+oracle. The KDF MUST therefore be one that is reasonably modeled as a random oracle:
+for a two-stage KDF, its Extract and Expand functions, such as those of HKDF instantiated with SHA-256,
+and for a one-stage KDF, its Derive function.
 
-This document defines two KDFs. HKDF-SHA-256 is HKDF instantiated with SHA-256, for which
-Nx = 32. KDF-TurboSHAKE256 is built on TurboSHAKE256 {{!TURBOSHAKE=RFC9861}}, using two
-domain separation bytes to distinguish Extract from Expand, and Nx = 32:
+[[OPEN ISSUE: The security analyses cited in this document model each random oracle of the
+protocols as a separate function, and HKDF is assumed to instantiate them. Confirm that
+these analyses carry over when every random oracle of a configuration is instantiated with
+the single Derive function of a one-stage KDF, separated only by the encoding above and the
+labels in salt, ikm, and info, and that dropping the intermediate pseudorandom key of
+Extract changes none of the bounds in {{params}}.]]
 
-- `Extract(salt, ikm) = TurboSHAKE256(M = lv_encode(salt) || ikm, D = 0x01, Nx)`
-- `Expand(prk, info, L) = TurboSHAKE256(M = lv_encode(prk) || info, D = 0x02, L)`
+This document defines two KDFs:
+
+- HKDF-SHA-256 is the two-stage KDF HKDF instantiated with SHA-256, for which Nx = 32.
+- KDF-TurboSHAKE256 is a one-stage KDF built on TurboSHAKE256 {{!TURBOSHAKE=RFC9861}}, for which Nx = 32.
+  Like the TurboSHAKE256 KDF of PQ HPKE {{?HPKE-PQ=I-D.ietf-hpke-pq}}, it is defined as
+  `Derive(ikm, L) = TurboSHAKE256(M = ikm, D = 0x1F, L)`.
 
 KDF-TurboSHAKE256 lets implementations that already carry SHA-3 and SHAKE for ML-KEM avoid
-SHA-2, HMAC, and HKDF; see {{config-turboshake}} for the configurations that use it.
+SHA-2, HMAC, and HKDF, and computes every KDF output with a single TurboSHAKE256 call;
+see {{config-turboshake}} for the configurations that use it.
 
 [[OPEN ISSUE: KDF-TurboSHAKE256 is proposed so that future configurations with Kopis or
 FrodoKEM can match other specifications of the same constructions byte for byte, and to
 offer a SHA-3-based KDF. It may be replaced by another SHA-3-based instantiation, e.g.,
-SHA3-512 for Extract and SHAKE256 for Expand, or dropped.]]
+SHAKE256 as a one-stage KDF, or dropped. Its Nx is 32 to match HKDF-SHA-256, whereas the
+one-stage KDFs of PQ HPKE use Nh = 64.]]
 
 
 ## Key Stretching Function {#deps-ksf}
@@ -896,10 +949,11 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def Init(PRS, public_context, secret_context):
-  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
-                         lv_encode(public_context) ||
-                         lv_encode(secret_context))
-  effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
+  effective_PRS = KDF.DeriveKey(DST || "OQUAKE-context",
+                                lv_encode(PRS) ||
+                                lv_encode(public_context) ||
+                                lv_encode(secret_context),
+                                DST || "effective_PRS", Nkey)
 
   (sk, pk) = BUA-sKEM.KeyGen()
   (ut, rho) = BUA-sKEM.Split(pk)
@@ -907,13 +961,13 @@ def Init(PRS, public_context, secret_context):
   r = random(Nr)
 
   // T = XOR(ut, H(effective_PRS, rho, r))
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
-  T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
+  T_pad = KDF.DeriveKey(effective_PRS, DST || "OQUAKE" || rho || r,
+                        DST || "T_pad", BUA-sKEM.Nt)
   T = XOR(ut, T_pad)
 
   // s = XOR(r, H(effective_PRS, rho, T))
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
-  s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
+  s_pad = KDF.DeriveKey(effective_PRS, DST || "OQUAKE" || rho || T,
+                        DST || "s_pad", Nr)
   s = XOR(r, s_pad)
 
   msg = (s, T, rho)
@@ -950,26 +1004,27 @@ Parameters:
 def Respond(PRS, public_context, secret_context, aad, init_msg):
   (s, T, rho) = init_msg
 
-  prk_ePRS = KDF.Extract(DST || "OQUAKE-context", lv_encode(PRS) ||
-                         lv_encode(public_context) ||
-                         lv_encode(secret_context))
-  effective_PRS = KDF.Expand(prk_ePRS, DST || "effective_PRS", Nkey)
+  effective_PRS = KDF.DeriveKey(DST || "OQUAKE-context",
+                                lv_encode(PRS) ||
+                                lv_encode(public_context) ||
+                                lv_encode(secret_context),
+                                DST || "effective_PRS", Nkey)
 
-  prk_s_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || T)
-  s_pad = KDF.Expand(prk_s_pad, DST || "s_pad", Nr)
+  s_pad = KDF.DeriveKey(effective_PRS, DST || "OQUAKE" || rho || T,
+                        DST || "s_pad", Nr)
   r = XOR(s, s_pad)
 
-  prk_T_pad = KDF.Extract(effective_PRS, DST || "OQUAKE" || rho || r)
-  T_pad = KDF.Expand(prk_T_pad, DST || "T_pad", BUA-sKEM.Nt)
+  T_pad = KDF.DeriveKey(effective_PRS, DST || "OQUAKE" || rho || r,
+                        DST || "T_pad", BUA-sKEM.Nt)
   ut = XOR(T, T_pad)
 
   pk = BUA-sKEM.Combine(ut, rho)
   (k, ct) = BUA-sKEM.Encaps(pk)
 
-  prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || rho || pk || ct || k || lv_encode(aad))
-  h = KDF.Expand(prk_sk, DST || "confirm", Nkc)
-  key = KDF.Expand(prk_sk, DST || "key", Nkey)
+  ikm_sk = DST || "OQUAKE" || s || T || rho || pk || ct || k ||
+           lv_encode(aad)
+  h = KDF.DeriveKey(effective_PRS, ikm_sk, DST || "confirm", Nkc)
+  key = KDF.DeriveKey(effective_PRS, ikm_sk, DST || "key", Nkey)
 
   resp_msg = (ct, h)
   th = TH("OQUAKE", public_context, s, T, rho, ct, h)
@@ -1020,13 +1075,14 @@ def Finish(state, resp_msg, aad):
   catch DecapsError:
     return random(Nkey), th
 
-  prk_sk = KDF.Extract(effective_PRS, DST || "OQUAKE" ||
-                       s || T || rho || pk || ct || k || lv_encode(aad))
-  h_expected = KDF.Expand(prk_sk, DST || "confirm", Nkc)
+  ikm_sk = DST || "OQUAKE" || s || T || rho || pk || ct || k ||
+           lv_encode(aad)
+  h_expected = KDF.DeriveKey(effective_PRS, ikm_sk, DST || "confirm",
+                             Nkc)
   if h != h_expected:
     return random(Nkey), th
 
-  key = KDF.Expand(prk_sk, DST || "key", Nkey)
+  key = KDF.DeriveKey(effective_PRS, ikm_sk, DST || "key", Nkey)
   return key, th
 ~~~
 
@@ -1213,8 +1269,8 @@ def InitiatorFinish(PRS, public_context, state, resp_msg, aad):
   msg, key2, th2 = OQUAKE.Respond(PRS, public_context2, key1, aad,
                                   oquake_init)
 
-  prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
-  client_key = KDF.Expand(prk, DST || "key", Nkey)
+  client_key = KDF.DeriveKey(key2, DST || "CPaceOQUAKE" || th2 || key1,
+                             DST || "key", Nkey)
 
   return client_key, msg, th2
 ~~~
@@ -1245,8 +1301,8 @@ def ResponderFinish(state, msg3, aad):
   (ctx2, key1) = state
   key2, th2 = OQUAKE.Finish(ctx2, msg3, aad)
 
-  prk = KDF.Extract(key2, DST || "CPaceOQUAKE" || th2 || key1)
-  server_key = KDF.Expand(prk, DST || "key", Nkey)
+  server_key = KDF.DeriveKey(key2, DST || "CPaceOQUAKE" || th2 || key1,
+                             DST || "key", Nkey)
 
   return server_key, th2
 ~~~
@@ -1355,8 +1411,8 @@ Parameters:
 - DST, domain separation tag, a byte string
 
 def DeriveKEMSeed(pw_secret, reg_secret):
-  prk = KDF.Extract(pw_secret, DST || "KEMSeed" || reg_secret)
-  kem_seed = KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
+  kem_seed = KDF.DeriveKey(pw_secret, DST || "KEMSeed" || reg_secret,
+                           DST || "kem_seed", KEM.Nseed)
   return kem_seed
 ~~~
 
@@ -1393,7 +1449,7 @@ Input:
 - export_secret, the client's export secret, a byte string of KDF.Nx bytes
 - label, a byte string that identifies the use of the exported key
 - context, optional context for the exported key, a byte string
-- L, the length of the exported key in bytes
+- L, the length of the exported key in bytes, at most 65535 with a one-stage KDF ({{deps-symmetric}})
 
 Output:
 - exported_key, a byte string of L bytes
@@ -1514,10 +1570,10 @@ def Challenge(SK, th, pk, reg_secret):
   r = KDF.Expand(SK, DST || "OTP", Nct + 32)
   enc_c = XOR(c || reg_secret, r)
 
-  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
-  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
-  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
-  server_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+  ikm_pc = DST || "PC" || th || enc_c || k
+  client_confirm = KDF.DeriveKey(SK, ikm_pc, DST || "client_confirm", Nkc)
+  server_confirm = KDF.DeriveKey(SK, ikm_pc, DST || "server_confirm", Nkc)
+  server_key = KDF.DeriveKey(SK, ikm_pc, DST || "key", Nkey)
 
   th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
   challenge = (enc_c, client_confirm)
@@ -1567,13 +1623,13 @@ def Respond(SK, th, pw_secret, challenge):
   catch DecapsError:
     raise AuthenticationError
 
-  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
-  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
+  ikm_pc = DST || "PC" || th || enc_c || k
+  client_confirm = KDF.DeriveKey(SK, ikm_pc, DST || "client_confirm", Nkc)
   if client_confirm != client_confirm_target:
     raise AuthenticationError
 
-  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
-  client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+  server_confirm = KDF.DeriveKey(SK, ikm_pc, DST || "server_confirm", Nkc)
+  client_key = KDF.DeriveKey(SK, ikm_pc, DST || "key", Nkey)
   th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
   export_secret = DeriveExportSecret(pw_secret, reg_secret)
 
@@ -2187,6 +2243,8 @@ The following configurations are the preferred configurations of OQUAKE and OQUA
 KDF-TurboSHAKE256 ({{deps-symmetric}}) in place of HKDF-SHA-256 for every KDF of the
 configuration. They suit implementations that prefer to use only SHA-3-based primitives,
 apart from the BLAKE2b used inside Argon2id.
+Since KDF-TurboSHAKE256 is a one-stage KDF, each KDF output of these configurations is
+a single TurboSHAKE256 call, and no intermediate pseudorandom key is computed.
 
 ### OQUAKE with ML-KEM-1024 and TurboSHAKE256 {#config-oquake-mlbuaskem1024-turboshake256}
 
