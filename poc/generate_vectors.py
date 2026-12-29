@@ -1,8 +1,8 @@
 """
-Generates the test vectors of draft-vos-cfrg-pqpake. It writes one JSON file per
+Generates the test vectors of the drafts in this repository. It writes one JSON file per
 configuration with test vectors and ml-bua-skem.json with the vectors of
 ML-BUA-sKEM. It also renders each vector in a Markdown file, which the Test
-Vectors section of the specification includes. All files are written to vectors/.
+Vectors sections of the drafts include. All files are written to vectors/.
 """
 
 import json

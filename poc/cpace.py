@@ -1,5 +1,6 @@
 # CPace with the group environment G_X25519 and hash function SHA-512, as
-# specified in draft-irtf-cfrg-cpace, and the CPace wrapper of this document.
+# specified in draft-irtf-cfrg-cpace, and the CPace wrapper of
+# draft-vos-cfrg-cpaceoquake.
 
 import hashlib
 from typing import Any, Tuple

@@ -16,7 +16,9 @@
 /versioned/
 Gemfile.lock
 archive.json
-draft-vos-cfrg-pqpake.xml
+draft-vos-cfrg-cpaceoquake.xml
+draft-vos-cfrg-oquake.xml
+draft-vos-cfrg-oquake-plus.xml
 lib/lib
 package-lock.json
 report.xml

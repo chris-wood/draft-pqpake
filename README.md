@@ -1,11 +1,29 @@
-# Hybrid Post-Quantum Password Authenticated Key Exchange
+# Post-Quantum Password Authenticated Key Exchange
 
-This is the working area for the individual Internet-Draft, "Hybrid Post-Quantum Password Authenticated Key Exchange".
+This is the working area for three individual Internet-Drafts, which together specify the
+post-quantum PAKEs OQUAKE and OQUAKE+, and their hybrids with CPace. The second and third build on
+the first, and the third also builds on the second.
 
-* [Editor's Copy](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-pqpake.html)
-* [Datatracker Page](https://datatracker.ietf.org/doc/draft-vos-cfrg-pqpake)
-* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-vos-cfrg-pqpake)
-* [Compare Editor's Copy to Individual Draft](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-pqpake.diff)
+## OQUAKE: A Post-Quantum Password-Authenticated Key Exchange
+
+* [Editor's Copy](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-oquake.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake)
+* [Compare Editor's Copy to Individual Draft](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-oquake.diff)
+
+## OQUAKE+: An Augmented Post-Quantum Password-Authenticated Key Exchange
+
+* [Editor's Copy](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-oquake-plus.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake-plus)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake-plus)
+* [Compare Editor's Copy to Individual Draft](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-oquake-plus.diff)
+
+## CPaceOQUAKE and CPaceOQUAKE+: Hybrid Post-Quantum Password-Authenticated Key Exchange
+
+* [Editor's Copy](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-cpaceoquake.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-vos-cfrg-cpaceoquake)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-vos-cfrg-cpaceoquake)
+* [Compare Editor's Copy to Individual Draft](https://chris-wood.github.io/draft-pqpake/#go.draft-vos-cfrg-cpaceoquake.diff)
 
 
 ## Contributing
@@ -19,7 +37,7 @@ The GitHub interface supports creating pull requests using the Edit (✏) button
 
 ## Command Line Usage
 
-Formatted text and HTML versions of the draft can be built using `make`.
+Formatted text and HTML versions of the drafts can be built using `make`.
 
 ```sh
 $ make
