@@ -1254,12 +1254,13 @@ whereas the symmetric PAKE uses the PAKE-KDF ({{configurations}}).
 
 The verifier consists of three parts, derived from the output of a key stretching function on the client's password and a random secret.
 The first Nv bytes of the KSF output are denoted v, which makes up the first part of the verifier.
-The remaining KEM.Nseed bytes, which we call the seed, are combined with kem_blind, a secret random blinding value, to derive a KEM key pair.
-The public key of this key pair and kem_blind are the second and third parts of the verifier.
+The remaining Nsec bytes, which we call pw_secret, are combined with reg_secret, a secret random value generated at registration, to derive a KEM key pair.
+The public key of this key pair and reg_secret are the second and third parts of the verifier.
 This KEM does not have to be a BUA-sKEM.
+The client also derives an export secret from pw_secret and reg_secret ({{export-key}}), which the server does not learn.
 
 In each session, the client and server first run the symmetric PAKE with v instead of the PRS, yielding session key SK and transcript hash th.
-The server then uses SK, th, the KEM public key pk, and kem_blind to challenge the client to prove knowledge of the seed ({{pwconf}}).
+The server then uses SK, th, the KEM public key pk, and reg_secret to challenge the client to prove knowledge of pw_secret ({{pwconf}}).
 Password confirmation relies on SK for confidentiality, so it cannot be used as a standalone protocol and SHOULD NOT be used outside of this transformation.
 
 ~~~ aasvg
@@ -1274,10 +1275,11 @@ Password confirmation relies on SK for confidentiality, so it cannot be used as 
               |            |              |
               |     +--------------+      |
               |     |   Password   |      |
-    seed ---->+---->| confirmation |<-----+<---- pk, kem_blind
+pw_secret --->+---->| confirmation |<-----+<---- pk, reg_secret
               |     +--------------+      |
                        |        |
-  client_key, th <-----+        +----> server_key, th
+  client_key, th, <----+        +----> server_key, th
+  export_secret
 ~~~
 
 ### Offline Registration
@@ -1303,7 +1305,7 @@ Input:
 
 Output:
 - v, the first part of the verifier, a byte string of Nv bytes
-- seed, a KEM key-derivation seed, a byte string of KEM.Nseed bytes
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
 
 Parameters:
 - KEM, a KEM instance
@@ -1314,20 +1316,20 @@ Parameters:
 def GenVerifierMaterial(PRS, salt, U, S):
   ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
                           lv_encode(U) || lv_encode(S))
-  material = KSF.Stretch(ksf_input, salt, Nv + KEM.Nseed)
+  material = KSF.Stretch(ksf_input, salt, Nv + Nsec)
   v = material[0:Nv]
-  seed = material[Nv:Nv + KEM.Nseed]
-  return v, seed
+  pw_secret = material[Nv:Nv + Nsec]
+  return v, pw_secret
 ~~~
 
-The KEM key pair is derived from the seed and kem_blind as follows:
+The KEM key pair is derived from pw_secret and reg_secret as follows:
 
 ~~~
 DeriveKEMSeed
 
 Input:
-- seed, a KEM key derivation seed, a byte string of KEM.Nseed bytes
-- kem_blind, a secret blinding value of 32 bytes
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
 
 Output:
 - kem_seed, the seed for KEM.DeriveKeyPair, a byte string of KEM.Nseed bytes
@@ -1337,12 +1339,61 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def DeriveKEMSeed(seed, kem_blind):
-  prk = KDF.Extract(seed, DST || "KEMSeed" || kem_blind)
-  return KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
+def DeriveKEMSeed(pw_secret, reg_secret):
+  prk = KDF.Extract(pw_secret, DST || "KEMSeed" || reg_secret)
+  kem_seed = KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
+  return kem_seed
 ~~~
 
-To derive the verifier (v, pk, kem_blind), we use the following function:
+The client's export secret ({{export-key}}) is derived from pw_secret and reg_secret as follows:
+
+~~~
+DeriveExportSecret
+
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
+
+Output:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def DeriveExportSecret(pw_secret, reg_secret):
+  export_salt = KDF.Expand(reg_secret, DST || "ExportKey", KDF.Nx)
+  export_secret = KDF.Extract(export_salt, pw_secret)
+  return export_secret
+~~~
+
+Applications do not use export_secret directly. They derive keys from it with Export,
+which, like the exporter of TLS 1.3 ({{Section 7.5 of ?RFC8446}}), takes a label, a context,
+and an output length:
+
+~~~
+Export
+
+Input:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+- label, a byte string that identifies the use of the exported key
+- context, optional context for the exported key, a byte string
+- L, the length of the exported key in bytes
+
+Output:
+- exported_key, a byte string of L bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Export(export_secret, label, context, L):
+  info = DST || "Export" || lv_encode(label) || lv_encode(context)
+  exported_key = KDF.Expand(export_secret, info, L)
+  return exported_key
+~~~
+
+To derive the verifier (v, pk, reg_secret), along with the client's export secret, we use the following function:
 
 ~~~
 GenVerifier
@@ -1355,34 +1406,38 @@ Input:
 Output:
 - v, the first part of the verifier, a byte string of Nv bytes
 - pk, the second part of the verifier, a KEM public key
-- kem_blind, the third part of the verifier, a secret blinding value of 32 bytes
+- reg_secret, the third part of the verifier, a secret random value of 32 bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Parameters:
 - KEM, a KEM instance
 
 def GenVerifier(PRS, salt, U, S):
-  v, seed = GenVerifierMaterial(PRS, salt, U, S)
-  kem_blind = random(32)
-  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(seed, kem_blind))
-  return v, pk, kem_blind
+  v, pw_secret = GenVerifierMaterial(PRS, salt, U, S)
+  reg_secret = random(32)
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+  return v, pk, reg_secret, export_secret
 ~~~
 
-The server MUST store pk and kem_blind; it MUST NOT store seed.
-A fresh kem_blind MUST be generated for each registration.
-The server sends kem_blind to the client only in encrypted form during password confirmation ({{pwconf}}), so the client does not need to store it.
+The server MUST store pk and reg_secret; it MUST NOT store pw_secret.
+The client keeps export_secret, if it uses one, and MUST NOT send it to the server.
+A fresh reg_secret MUST be generated for each registration.
+The server sends reg_secret to the client only in encrypted form during password confirmation ({{pwconf}}), so the client does not need to store it.
 
-Because the KSF is deliberately expensive, a client MAY compute (v, seed) once and store it in place of PRS, and use the stored values instead of calling GenVerifierMaterial when initiating the protocol.
-The stored (v, seed) SHOULD be protected in the same way as PRS, since it allows authenticating as the client to that server.
+Because the KSF is deliberately expensive, a client MAY compute (v, pw_secret) once and store it in place of PRS, and use the stored values instead of calling GenVerifierMaterial when initiating the protocol.
+The stored (v, pw_secret) SHOULD be protected in the same way as PRS, since it allows authenticating as the client to that server.
 
 #### Client Registration
 
 The registration phase consists of one message sent from the client to the server. This message
-contains the verifier (v, pk, kem_blind) and a 32-byte salt.
+contains the verifier (v, pk, reg_secret) and a 32-byte salt.
 The server stores this information corresponding to the client for future use in the verification flow.
 This phase requires a secure channel from client to server in order to transfer the verifier.
 The salt can be sent in plain text.
 In some cases, there may not be a secure channel, but the server may already know the password.
-In such cases, the server MAY instead choose the salt, compute the verifier on behalf of the client using GenVerifier, store it, and erase the password and the seed.
+In such cases, the server MAY instead choose the salt, compute the verifier on behalf of the client using GenVerifier, store it, and erase the password, pw_secret, and export_secret.
+Since such a server knew the export secret, the client SHOULD NOT rely on keys exported from such a registration ({{export-key}}).
 
 We recommend that the salt is a random byte string: `salt = random(32)`.
 The client needs the salt before it sends its first protocol message, since the symmetric PAKE already runs over v.
@@ -1395,12 +1450,12 @@ A high level flow overview of the registration flow is below.
 ~~~aasvg
 Client: PRS, salt, U, S              Server: N/A
        ---------------------------------------
- (v, pk, kem_blind) = GenVerifier(PRS, salt, U, S)
+ (v, pk, reg_secret) = GenVerifier(PRS, salt, U, S)
             |                           |
-            | salt,v,pk,kem_blind,U,S   |
+            | salt,v,pk,reg_secret,U,S  |
             |-------------------------->|
             |                           |
-            |                Store (salt, v, pk, kem_blind, U, S)
+            |                Store (salt, v, pk, reg_secret, U, S)
             |                           |
        ---------------------------------------
 ~~~
@@ -1409,13 +1464,13 @@ Client: PRS, salt, U, S              Server: N/A
 
 Password confirmation is a challenge-response exchange after the symmetric PAKE finishes.
 Both parties input the key SK and the transcript hash th output by the symmetric PAKE.
-The server must also input the client's registered public key pk and kem_blind, while the client inputs the corresponding seed.
-The server creates a challenge in the form of a KEM ciphertext encapsulated for that pk, which it encrypts together with kem_blind using SK.
+The server must also input the client's registered public key pk and reg_secret, while the client inputs the corresponding pw_secret.
+The server creates a challenge in the form of a KEM ciphertext encapsulated for that pk, which it encrypts together with reg_secret using SK.
 The client decrypts both using SK and proves that it can decapsulate the ciphertext.
-It does so by deriving the KEM's secret decapsulation key from the seed and kem_blind.
-Since kem_blind reaches the client in encrypted form, the time the client takes to derive the KEM key pair does not help an attacker that does not know the verifier to perform offline password guessing ({{timing-and-tempo}}).
+It does so by deriving the KEM's secret decapsulation key from pw_secret and reg_secret.
+Since reg_secret reaches the client in encrypted form, the time the client takes to derive the KEM key pair does not help an attacker that does not know the verifier to perform offline password guessing ({{timing-and-tempo}}).
 The challenge also contains client_confirm, which depends on SK and on the encapsulated key.
-It lets the client check that the server knows both, which requires the full verifier (v, pk, kem_blind) or the password.
+It lets the client check that the server knows both, which requires the full verifier (v, pk, reg_secret) or the password.
 
 The state returned by Challenge holds the server's candidate session key.
 This key MUST NOT be released to the calling application, used to protect traffic, or otherwise acted upon before Verify has confirmed the client's response.
@@ -1428,7 +1483,7 @@ Input:
 - SK, the key output by the symmetric PAKE, a byte string
 - th, the transcript hash output by the symmetric PAKE, a byte string
 - pk, part of the client's registered verifier, a KEM public key
-- kem_blind, part of the client's registered verifier, a byte string of 32 bytes
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
 
 Output:
 - state, opaque state for the server to store
@@ -1439,10 +1494,10 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def Challenge(SK, th, pk, kem_blind):
+def Challenge(SK, th, pk, reg_secret):
   (k, c) = KEM.Encaps(pk)
   r = KDF.Expand(SK, DST || "OTP", Nct + 32)
-  enc_c = XOR(c || kem_blind, r)
+  enc_c = XOR(c || reg_secret, r)
 
   prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
   client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
@@ -1455,9 +1510,9 @@ def Challenge(SK, th, pk, kem_blind):
   return State(server_confirm, server_key, th_out), challenge
 ~~~
 
-The client decrypts the KEM ciphertext and kem_blind using SK, re-derives the KEM key pair from the seed and kem_blind, and decapsulates the ciphertext to derive the password confirmation values and its session key.
+The client decrypts the KEM ciphertext and reg_secret using SK, re-derives the KEM key pair from pw_secret and reg_secret, and decapsulates the ciphertext to derive the password confirmation values and its session key.
 It aborts if the server-provided confirmation value does not match its own.
-Otherwise, it returns its session key, its own confirmation value, and the transcript hash.
+Otherwise, it returns its session key, its own confirmation value, the transcript hash, and its export secret, which it derives only after client_confirm verifies.
 
 ~~~
 PC.Respond
@@ -1465,13 +1520,14 @@ PC.Respond
 Input:
 - SK, the key output by the symmetric PAKE, a byte string
 - th, the transcript hash output by the symmetric PAKE, a byte string
-- seed, seed used to derive the KEM key pair during registration
+- pw_secret, the password-derived secret output by GenVerifierMaterial, a byte string of Nsec bytes
 - challenge, the server's password confirmation challenge
 
 Output:
 - client_key, a byte string of Nkey bytes
 - server_confirm, a protocol message for the client to send to the server, a byte string of Nkc bytes
 - th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -1481,15 +1537,15 @@ Parameters:
 - KDF, a KDF instance
 - DST, domain separation tag, a byte string
 
-def Respond(SK, th, seed, challenge):
+def Respond(SK, th, pw_secret, challenge):
   (enc_c, client_confirm_target) = challenge
 
   r = KDF.Expand(SK, DST || "OTP", Nct + 32)
-  c_and_blind = XOR(enc_c, r)
-  c = c_and_blind[0:Nct]
-  kem_blind = c_and_blind[Nct:Nct + 32]
+  c_and_secret = XOR(enc_c, r)
+  c = c_and_secret[0:Nct]
+  reg_secret = c_and_secret[Nct:Nct + 32]
 
-  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(seed, kem_blind))
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
 
   try:
     k = KEM.Decaps(c, sk)
@@ -1504,8 +1560,9 @@ def Respond(SK, th, seed, challenge):
   server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
   client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
   th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
 
-  return client_key, server_confirm, th_out
+  return client_key, server_confirm, th_out, export_secret
 ~~~
 
 Upon receipt of the response, the server validates that the password confirmation
@@ -1541,7 +1598,7 @@ The client initiates OQUAKE, and the server sends its password confirmation chal
 A high level overview of OQUAKE+ is below.
 
 ~~~aasvg
-Client: PRS,salt,U,S,aad               Server: v,pk,kem_blind,
+Client: PRS,salt,U,S,aad               Server: v,pk,reg_secret,
                                                U,S,aad
           ----------------------------------------
 ctx, msg1 = OQUAKE+.Init(                      |
@@ -1550,12 +1607,12 @@ ctx, msg1 = OQUAKE+.Init(                      |
             |--------------------------------->|
             |                                  |
             |                 ctx, msg2 = OQUAKE+.Respond(
-            |                   v,U,S,aad,msg1,pk,kem_blind)
+            |                   v,U,S,aad,msg1,pk,reg_secret)
             |                                  |
             |               msg2               |
             |<---------------------------------|
             |                                  |
-client_key, msg3, th =                         |
+client_key, msg3, th, export_secret =          |
   OQUAKE+.Finish(ctx,msg2,aad)                 |
             |                                  |
             |               msg3               |
@@ -1591,10 +1648,10 @@ Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 
 def Init(PRS, salt, U, S):
-  (v, seed) = GenVerifierMaterial(PRS, salt, U, S)
+  (v, pw_secret) = GenVerifierMaterial(PRS, salt, U, S)
   public_context = EncodePublicContext(U, S)
   ctx, msg = OQUAKE.Init(v, public_context, None)
-  return State(ctx, seed), msg
+  return State(ctx, pw_secret), msg
 ~~~
 
 ### Response
@@ -1611,7 +1668,7 @@ Input:
 - aad, optional associated data, a byte string
 - init_msg, the initiator's protocol message
 - pk, part of the client's registered verifier, a KEM public key
-- kem_blind, part of the client's registered verifier, a byte string of 32 bytes
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
 
 Output:
 - state, opaque state for the server to store values to complete the protocol
@@ -1621,11 +1678,11 @@ Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 - PC, password confirmation ({{pwconf}})
 
-def Respond(v, U, S, aad, init_msg, pk, kem_blind):
+def Respond(v, U, S, aad, init_msg, pk, reg_secret):
   public_context = EncodePublicContext(U, S)
   oquake_resp, SK, th = OQUAKE.Respond(v, public_context, None, aad,
                                        init_msg)
-  state, challenge = PC.Challenge(SK, th, pk, kem_blind)
+  state, challenge = PC.Challenge(SK, th, pk, reg_secret)
   resp_msg = (oquake_resp, challenge)
   return state, resp_msg
 ~~~
@@ -1647,6 +1704,7 @@ Output:
 - client_key, a byte string of Nkey bytes
 - response, a protocol message for the client to send to the server
 - th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -1656,12 +1714,12 @@ Parameters:
 - PC, password confirmation ({{pwconf}})
 
 def Finish(state, resp_msg, aad):
-  (ctx, seed) = state
+  (ctx, pw_secret) = state
   (oquake_resp, challenge) = resp_msg
 
   SK, th = OQUAKE.Finish(ctx, oquake_resp, aad)
 
-  return PC.Respond(SK, th, seed, challenge)
+  return PC.Respond(SK, th, pw_secret, challenge)
 ~~~
 
 ### Verify {#oquakeplus-verify}
@@ -1704,7 +1762,7 @@ A complete protocol flow is shown below. The client needs the salt before the
 protocol starts; see {{gen-verifiers}}.
 
 ~~~aasvg
-Client: PRS,salt,U,S,aad               Server: v,pk,kem_blind,
+Client: PRS,salt,U,S,aad               Server: v,pk,reg_secret,
                                                U,S,aad
           ----------------------------------------
 ctx, msg1 = CPaceOQUAKE+.Init(                 |
@@ -1724,12 +1782,13 @@ ctx, msg1 = CPaceOQUAKE+.Init(                 |
             |--------------------------------->|
             |                                  |
             |       ctx, msg4 = CPaceOQUAKE+.ResponderContinue(
-            |         ctx,msg3,aad,pk,kem_blind)
+            |         ctx,msg3,aad,pk,reg_secret)
             |                                  |
             |               msg4               |
             |<---------------------------------|
             |                                  |
-  client_key, msg5, th = CPaceOQUAKE+.InitiatorFinish(
+  client_key, msg5, th, export_secret =        |
+     CPaceOQUAKE+.InitiatorFinish(
      ctx,msg4)                                 |
             |               msg5               |
             |--------------------------------->|
@@ -1767,10 +1826,10 @@ Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 
 def Init(PRS, salt, U, S):
-  (v, seed) = GenVerifierMaterial(PRS, salt, U, S)
+  (v, pw_secret) = GenVerifierMaterial(PRS, salt, U, S)
   public_context = EncodePublicContext(U, S)
   ctx, msg = CPaceOQUAKE.Init(v, public_context)
-  return State(ctx, v, seed, public_context), msg
+  return State(ctx, v, pw_secret, public_context), msg
 ~~~
 
 ### Server Response
@@ -1820,10 +1879,10 @@ Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 
 def InitiatorContinue(state, msg2, aad):
-  (ctx, v, seed, public_context) = state
+  (ctx, v, pw_secret, public_context) = state
   SK, msg, th = CPaceOQUAKE.InitiatorFinish(v, public_context, ctx, msg2,
                                             aad)
-  return State(SK, th, seed), msg
+  return State(SK, th, pw_secret), msg
 ~~~
 
 ### Server Continue
@@ -1839,7 +1898,7 @@ Input:
 - msg3, the message received from the client
 - aad, optional associated data, a byte string
 - pk, part of the client's registered verifier, a KEM public key
-- kem_blind, part of the client's registered verifier, a byte string of 32 bytes
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
 
 Output:
 - state, opaque state for the responder to store
@@ -1849,9 +1908,9 @@ Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 - PC, password confirmation ({{pwconf}})
 
-def ResponderContinue(state, msg3, aad, pk, kem_blind):
+def ResponderContinue(state, msg3, aad, pk, reg_secret):
   SK, th = CPaceOQUAKE.ResponderFinish(state, msg3, aad)
-  return PC.Challenge(SK, th, pk, kem_blind)
+  return PC.Challenge(SK, th, pk, reg_secret)
 ~~~
 
 ### Client Finish
@@ -1870,6 +1929,7 @@ Output:
 - client_key, a shared secret of Nkey bytes
 - msg, a protocol message for the initiator to send to the responder
 - th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes ({{export-key}})
 
 Exceptions:
 - AuthenticationError, raised when the password confirmation values do not match
@@ -1878,8 +1938,8 @@ Parameters:
 - PC, password confirmation ({{pwconf}})
 
 def InitiatorFinish(state, msg4):
-  (SK, th, seed) = state
-  return PC.Respond(SK, th, seed, msg4)
+  (SK, th, pw_secret) = state
+  return PC.Respond(SK, th, pw_secret, msg4)
 ~~~
 
 ### Server Finish
@@ -1943,6 +2003,7 @@ The RECOMMENDED parameters, common to all configurations below, are (see
 {{params}}):
 
 - Nv = 32 (used only by the augmented protocols, OQUAKE+ and CPaceOQUAKE+)
+- Nsec = 32 (used only by the augmented protocols)
 - Nkc = 32
 - Nr = 64
 - Nkey = 32
@@ -1975,7 +2036,7 @@ This configuration can be considered when the bandwidth cost would otherwise be 
 
 OQUAKE+ ({{oquakeplus}}) applies the PAKE-to-aPAKE transformation to OQUAKE, which
 introduces the KEM used to carry the confirmation challenge and the KSF used to
-derive v and the seed at registration. It therefore extends
+derive v and pw_secret at registration. It therefore extends
 {{config-oquake}} with the "PC-" entries, and the OQUAKE KDF takes the "PAKE-"
 prefix to distinguish it from the password confirmation KDF. Both configurations use the
 same ML-KEM parameter set in OQUAKE and for password confirmation.
@@ -2124,7 +2185,7 @@ Other documents can define configurations as needed for their use case, subject 
 5. A configuration MUST meet the following minimums, which follow from the analysis in {{params}}:
    - The BUA-sKEM and the KEM achieve b >= 128 against both classical and quantum
      attackers ({{params-oquake}}), which excludes ML-KEM-512.
-   - Nr >= 64, Nkc >= 32, Nv >= 32, Nkey >= 32, and the KDF's Nx >= 32.
+   - Nr >= 64, Nkc >= 32, Nv >= 32, Nsec >= 32, Nkey >= 32, and the KDF's Nx >= 32.
    - The CPace hash produces at least 32 bytes.
    - The BUA-sKEM's public-key encoding ({{deps-BUA-sKEM}}) has a statistical distance
      from uniform of at most 2^-128 per public key ({{params-oquake}}). For ML-BUA-sKEM
@@ -2393,13 +2454,43 @@ OQUAKE and its compositions, but this needs to be confirmed. Unlike associated d
 carried in protocol messages, as in CPace, aad keeps every message at a fixed length and adds
 a single input to the functions that derive the session key.]]
 
+## Export Key {#export-key}
+
+The augmented PAKEs give the client an export secret, from which it derives export keys
+with Export(label, context, L) ({{gen-verifiers}}), much like the export key of OPAQUE
+{{OPAQUE}}. Export keys allow the client to protect data under its password,
+e.g., to encrypt a backup that it stores at the server, without making that data subject to
+offline password guessing by anyone who does not hold the verifier. The export secret is fixed
+per registration: the client obtains it from GenVerifier at registration and from password
+confirmation in every subsequent session, and it changes only when the client registers again.
+
+Export gives each use its own key, separated by its label and context, so applications do not
+use one raw key for several purposes. Implementations SHOULD expose Export to applications
+rather than export_secret itself.
+
+The export secret is derived from pw_secret and reg_secret ({{gen-verifiers}}). It depends on
+pw_secret so that the server, which stores reg_secret, does not learn it: the server would have
+to recover pw_secret, which requires an offline guessing attack on the password through the
+KSF, as for a compromised verifier ({{verifier-compromise}}). It depends on reg_secret so that
+pw_secret alone, e.g., as cached by a client in place of PRS ({{gen-verifiers}}), does not
+reveal it, and so that a new registration with the same password and salt yields a new export
+key. A network attacker learns reg_secret only by decrypting password confirmation, which
+requires the session key SK, and therefore a successful online guess or a break of the
+symmetric PAKE, and it would then still need pw_secret. The export secret does not make the
+registration record larger, since the KEM key pair is derived from the same reg_secret.
+
+The client MUST NOT use the export secret, or any key exported from it, before it has verified
+client_confirm, which is when password confirmation derives it.
+
+[[OPEN ISSUE: Update the proof of the PAKE-to-aPAKE transformation to cover the export secret.]]
+
 ## Verifier Compromise {#verifier-compromise}
 
-An attacker that obtains a client's verifier (v, pk, kem_blind) can perform an offline password guessing attack against it, and it can impersonate the server to that client.
+An attacker that obtains a client's verifier (v, pk, reg_secret) can perform an offline password guessing attack against it, and it can impersonate the server to that client.
 This is inherent to augmented PAKEs.
-Such an attacker, however, cannot impersonate the client without first recovering the password, which requires the seed (or a decapsulation key for this pk).
-An attacker that knows v but not both pk and kem_blind can complete the symmetric PAKE, but it cannot pass password confirmation in either role:
-computing client_confirm requires encapsulating to the key pair that the client derives, which requires pk and kem_blind, and computing server_confirm requires the seed.
+Such an attacker, however, cannot impersonate the client without first recovering the password, which requires pw_secret (or a decapsulation key for this pk).
+An attacker that knows v but not both pk and reg_secret can complete the symmetric PAKE, but it cannot pass password confirmation in either role:
+computing client_confirm requires encapsulating to the key pair that the client derives, which requires pk and reg_secret, and computing server_confirm requires pw_secret.
 Since an attacker that knows v can send the client ciphertexts of its choice, the KEM must be IND-CCA secure ({{deps-kem}}).
 
 ## Timing Attacks and Tempo {#timing-and-tempo}
@@ -2427,12 +2518,12 @@ of candidate public keys obtained as in the steps above. Both functions therefor
 constant time.
 
 The PAKE-to-aPAKE transformation ({{apake-transform}}) faces a similar issue.
-The client derives its KEM key pair from a seed that is derived from the password, and for the ML-KEM-based KEMs in this document, both key derivation and decapsulation expand a matrix derived from that seed using variable-time rejection sampling.
-If the seed depended only on public information and the password, then an attacker that measures this time could perform an offline password guessing attack.
-The PAKE-to-aPAKE transformation therefore derives the key pair from the seed and kem_blind, a secret random part of the verifier that the server sends to the client.
-To ensure that the attacker does not observe kem_blind, it is encrypted with a key derived from the symmetric PAKE's session key ({{pwconf}}).
-An attacker that does not hold the verifier does not know kem_blind and cannot relate the timing to a password guess.
-Note that an attacker that knows v can make the client use a kem_blind of its choice, but such an attacker can already perform an offline password guessing attack against v.
+The client derives its KEM key pair from pw_secret, which is derived from the password, and for the ML-KEM-based KEMs in this document, both key derivation and decapsulation expand a matrix derived from the resulting KEM seed using variable-time rejection sampling.
+If the KEM seed depended only on public information and the password, then an attacker that measures this time could perform an offline password guessing attack.
+The PAKE-to-aPAKE transformation therefore derives the key pair from pw_secret and reg_secret, a secret random part of the verifier that the server sends to the client.
+To ensure that the attacker does not observe reg_secret, it is encrypted with a key derived from the symmetric PAKE's session key ({{pwconf}}).
+An attacker that does not hold the verifier does not know reg_secret and cannot relate the timing to a password guess.
+Note that an attacker that knows v can make the client use a reg_secret of its choice, but such an attacker can already perform an offline password guessing attack against v.
 
 ## Related Work {#related-work}
 
@@ -2570,9 +2661,9 @@ Together, these terms require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
 - KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability `q_KDF^2 / 2^(8 * Nx + 1)`, which requires Nx >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.
 - Confirmation value collisions: collisions between confirmation values occur with probability `t^2 / 2^(8 * Nkc)`, which requires Nkc >= 32. Theorem 3 of {{VJWYMS25}} does not have this term, but we include it as for the tag h in OQUAKE.
 - Guessing: guessing v or a confirmation value contributes `q_ses / 2^(8 * Nv - 2)` and `q_ses / 2^(8 * Nkc - 2)`, which require Nv >= 16 and Nkc >= 16 to achieve a security level of 128.
-- Secret kem_blind: an attacker that does not hold the verifier would have to guess kem_blind to relate the timing of the client's key derivation to a password guess ({{timing-and-tempo}}). This is a search for a target value, so a 32-byte kem_blind achieves a security level of 128 against all attackers.
+- Secret reg_secret: an attacker that does not hold the verifier would have to guess reg_secret to relate the timing of the client's key derivation to a password guess ({{timing-and-tempo}}). This is a search for a target value, so a 32-byte reg_secret achieves a security level of 128 against all attackers.
 
-[[EDITOR'S NOTE: The proof of this bound needs to be updated for the password confirmation in this document, which derives client_confirm from the encapsulated key, and derives the KEM key pair from the seed and kem_blind.]]
+[[EDITOR'S NOTE: The proof of this bound needs to be updated for the password confirmation in this document, which derives client_confirm from the encapsulated key, and derives the KEM key pair from pw_secret and reg_secret.]]
 
 ## Parameters for CPace {#params-cpace}
 
@@ -2814,7 +2905,7 @@ PC.Challenge and consumed by PC.Respond ({{pwconf}}), is encoded as:
 challenge = enc_c || client_confirm
 ~~~
 
-where `enc_c` has `Nct + 32` bytes (the KEM ciphertext length plus the length of kem_blind)
+where `enc_c` has `Nct + 32` bytes (the KEM ciphertext length plus the length of reg_secret)
 and `client_confirm` has `Nkc` bytes. On receipt, `enc_c = challenge[0 : Nct + 32]` and
 `client_confirm = challenge[Nct + 32 :]`. The password confirmation response is the
 `server_confirm` value, a byte string of `Nkc` bytes.
@@ -2875,17 +2966,18 @@ message encoding above.
 ## Registration Message Encoding {#registration-message-encoding}
 
 The registration message described in {{apake-transform}}, carrying the client's salt,
-verifier (v, pk, kem_blind), and identifiers, is encoded as:
+verifier (v, pk, reg_secret), and identifiers, is encoded as:
 
 ~~~
-reg_msg = salt || v || pk || kem_blind || lv_encode(U) || lv_encode(S)
+reg_msg = salt || v || pk || reg_secret ||
+          lv_encode(U) || lv_encode(S)
 ~~~
 
-where `salt` has 32 bytes, `v` has `Nv` bytes, `pk` has `KEM.Npk` bytes, and `kem_blind`
+where `salt` has 32 bytes, `v` has `Nv` bytes, `pk` has `KEM.Npk` bytes, and `reg_secret`
 has 32 bytes. On receipt, the fields are recovered as `salt = reg_msg[0 : 32]`,
 `v = reg_msg[32 : 32 + Nv]`,
 `pk = reg_msg[32 + Nv : 32 + Nv + KEM.Npk]`,
-`kem_blind = reg_msg[32 + Nv + KEM.Npk : 64 + Nv + KEM.Npk]`, and the identifiers by
+`reg_secret = reg_msg[32 + Nv + KEM.Npk : 64 + Nv + KEM.Npk]`, and the identifiers by
 successive `lv_decode` calls over the remainder.
 
 # Transport Mappings {#transport-mappings}
@@ -2960,18 +3052,20 @@ The randomness used to generate these test vectors corresponds to the following 
 - oquake_r: the value r sampled in OQUAKE.Init
 - random_key: the key returned by OQUAKE.Finish when key confirmation fails
 - cpace_ya and cpace_yb: the scalars sampled in CPace.Init and CPace.Respond, respectively
-- kem_blind: the value sampled in GenVerifier
+- reg_secret: the value sampled in GenVerifier
 - kem_encaps_m and kem_encaps_eseed: the randomness of KEM.Encaps in PC.Challenge; m for ML-KEM and eseed for X-Wing
 
 The intermediate values are listed by the following labels:
 
-- ksf_input, v, seed, and pk: the values in GenVerifierMaterial and GenVerifier
+- ksf_input, v, pw_secret, and pk: the values in GenVerifierMaterial and GenVerifier
 - cpace_ISK and cpace_th: the shared secret and transcript hash output by CPace
 - oquake_upk: the BUA-sKEM public key generated in OQUAKE.Init
 - oquake_k: the BUA-sKEM shared secret in OQUAKE
 - oquake_key and oquake_th: the key and transcript hash output by OQUAKE
 - cpaceoquake_key: the key output by CPaceOQUAKE, i.e., SK in CPaceOQUAKE+
 - pc_k: the KEM shared secret in password confirmation
+
+The test vectors of the augmented PAKEs also list the export secret export_secret, and the 32-byte output, listed as export, of Export with the inputs export_label and export_context.
 
 ## ML-BUA-sKEM {#tv-ml-bua-skem}
 

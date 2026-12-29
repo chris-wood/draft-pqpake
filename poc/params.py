@@ -6,6 +6,7 @@ from deps import BUASKEM, KDF, KEM, KSF, MLKEM768, MLKEM1024, XWingKEM, HKDF, Ar
 
 # Common parameters of all configurations
 Nv = 32
+Nsec = 32
 Nkc = 32
 Nr = 64
 Nkey = 32
@@ -43,12 +44,13 @@ class CPaceOQUAKEParameters:
 
 class PasswordConfirmationParameters:
 
-    def __init__(self, KEM: KEM, KDF: KDF, KSF: KSF, DST: bytes, Nv: int, Nkc: int, Nkey: int):
+    def __init__(self, KEM: KEM, KDF: KDF, KSF: KSF, DST: bytes, Nv: int, Nsec: int, Nkc: int, Nkey: int):
         self.KEM = KEM
         self.KDF = KDF
         self.KSF = KSF
         self.DST = DST
         self.Nv = Nv
+        self.Nsec = Nsec
         self.Nkc = Nkc
         self.Nkey = Nkey
 
@@ -82,7 +84,7 @@ def cpaceoquake_configuration(G, H, BUA_sKEM: BUASKEM, DST: bytes) -> CPaceOQUAK
 # The KSF of all augmented configurations: the SECOND RECOMMENDED option of RFC 9106,
 # Section 4, with m = 2^16 KiB, t = 3, and p = 4.
 def pwconf_configuration(KEM: KEM, DST: bytes) -> PasswordConfirmationParameters:
-    return PasswordConfirmationParameters(KEM, HKDF(hashlib.sha256), Argon2id(65536, 3, 4), DST, Nv, Nkc, Nkey)
+    return PasswordConfirmationParameters(KEM, HKDF(hashlib.sha256), Argon2id(65536, 3, 4), DST, Nv, Nsec, Nkc, Nkey)
 
 
 def oquakeplus_configuration(BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes) -> OQUAKEPlusParameters:
