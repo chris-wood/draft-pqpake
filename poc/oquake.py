@@ -148,3 +148,27 @@ if __name__ == "__main__":
     # Messages of the wrong length are rejected.
     assert_raises(ValueError, oquake_respond, params, b"password", EncodePublicContext(), b"", init_msg[:-1], rng)
     assert_raises(ValueError, oquake_finish, params, state, resp_msg + b"\x00", rng)
+
+    # A BUA-sKEM with a zero-length rho, as for FrodoKEM and Kopis, masks the whole
+    # public key. This wraps ML-BUA-sKEM-1024 only to exercise that code path.
+    import copy
+    from ml_bua_skem import MLBUASKEM1024
+
+    class UnsplitBUASKEM(MLBUASKEM1024):
+        def __init__(self):
+            super().__init__()
+            self.Nt, self.Nrho = self.Npk, 0
+
+        def Split(self, upk):
+            return upk, b""
+
+        def Combine(self, ut, rho):
+            assert rho == b""
+            return ut
+
+    unsplit = copy.copy(params)
+    unsplit.BUA_sKEM = UnsplitBUASKEM()
+    state, init_msg = oquake_init(unsplit, b"password", EncodePublicContext(), b"", rng)
+    assert len(init_msg) == unsplit.Nr + unsplit.BUA_sKEM.Npk
+    resp_msg, key_responder, th_responder = oquake_respond(unsplit, b"password", EncodePublicContext(), b"", init_msg, rng)
+    assert oquake_finish(unsplit, state, resp_msg, rng) == (key_responder, th_responder)
