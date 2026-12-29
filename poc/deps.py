@@ -112,10 +112,16 @@ class XWingKEM(KEM):
 
 
 class KDF(ABC):
+    """The KDF interface that the protocols call: Extract, Expand, and DeriveKey.
+
+    A two-stage KDF, such as HKDF, implements Extract and Expand, and DeriveKey
+    is Expand(Extract(salt, ikm), info, L). A one-stage KDF implements a single
+    function Derive(ikm, L), and all three functions are one call of it; see
+    OneStageKDF."""
 
     def __init__(self, name):
         self.name = name
-    
+
     @abstractmethod
     def Extract(self, salt: bytes, ikm: bytes) -> bytes:
         pass
@@ -124,12 +130,16 @@ class KDF(ABC):
     def Expand(self, prk: bytes, info: bytes, L: int) -> bytes:
         pass
 
+    def DeriveKey(self, salt: bytes, ikm: bytes, info: bytes, L: int) -> bytes:
+        return self.Expand(self.Extract(salt, ikm), info, L)
+
 
 class HKDF(KDF):
 
     def __init__(self, fast_hash):
         KDF.__init__(self, "HKDF-" + fast_hash().name.upper())
         self.hash = fast_hash
+        self.Nx = fast_hash().digest_size
 
     def Extract(self, salt, ikm):
         return hmac.digest(salt, ikm, self.hash)
@@ -152,21 +162,41 @@ class HKDF(KDF):
         return T[0:L]
 
 
-class TurboSHAKE256KDF(KDF):
-    """The KDF built on TurboSHAKE256 (RFC 9861), with Nx = 32:
-    Extract(salt, ikm) = TurboSHAKE256(lv_encode(salt) || ikm, 0x01, Nx) and
-    Expand(prk, info, L) = TurboSHAKE256(lv_encode(prk) || info, 0x02, L)."""
+class OneStageKDF(KDF):
+    """A one-stage KDF, given by a single function Derive(ikm, L), as in HPKE.
+    Each of Extract, Expand, and DeriveKey is one call of Derive:
+
+    DeriveKey(salt, ikm, info, L) = Derive(lv_encode(salt) || lv_encode(info) || I2OSP(L, 2) || ikm, L)
+    Extract(salt, ikm) = DeriveKey(salt, ikm, "", Nx)
+    Expand(prk, info, L) = DeriveKey(prk, "", info, L)"""
+
+    @abstractmethod
+    def Derive(self, ikm: bytes, L: int) -> bytes:
+        pass
+
+    def DeriveKey(self, salt, ikm, info, L):
+        if L > 65535:
+            raise ValueError("DeriveKey: L larger than 65535")
+        return self.Derive(lv_encode(salt) + lv_encode(info) + L.to_bytes(2, "big") + ikm, L)
+
+    def Extract(self, salt, ikm):
+        return self.DeriveKey(salt, ikm, b"", self.Nx)
+
+    def Expand(self, prk, info, L):
+        return self.DeriveKey(prk, b"", info, L)
+
+
+class TurboSHAKE256KDF(OneStageKDF):
+    """The one-stage KDF built on TurboSHAKE256 (RFC 9861), with Nx = 32:
+    Derive(ikm, L) = TurboSHAKE256(M = ikm, D = 0x1F, L), as in HPKE."""
 
     Nx = 32
 
     def __init__(self):
         KDF.__init__(self, "KDF-TurboSHAKE256")
 
-    def Extract(self, salt, ikm):
-        return turboshake.turboshake256(lv_encode(salt) + ikm, 0x01, self.Nx)
-
-    def Expand(self, prk, info, L):
-        return turboshake.turboshake256(lv_encode(prk) + info, 0x02, L)
+    def Derive(self, ikm, L):
+        return turboshake.turboshake256(ikm, 0x1F, L)
 
 
 def TH(KDF: KDF, DST: bytes, label: bytes, *fields: bytes) -> bytes:

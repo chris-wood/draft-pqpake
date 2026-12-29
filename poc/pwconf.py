@@ -16,13 +16,13 @@ def GenVerifierMaterial(params, PRS: bytes, salt: bytes, U: bytes, S: bytes) -> 
 
 
 def DeriveKEMSeed(params, pw_secret: bytes, reg_secret: bytes) -> bytes:
-    prk = params.KDF.Extract(pw_secret, params.DST + b"KEMSeed" + reg_secret)
-    kem_seed = params.KDF.Expand(prk, params.DST + b"kem_seed", params.KEM.Nseed)
+    kem_seed = params.KDF.DeriveKey(pw_secret, params.DST + b"KEMSeed" + reg_secret,
+                                    params.DST + b"kem_seed", params.KEM.Nseed)
     return kem_seed
 
 
 def DeriveExportSecret(params, pw_secret: bytes, reg_secret: bytes) -> bytes:
-    export_salt = params.KDF.Expand(reg_secret, params.DST + b"ExportKey", len(params.KDF.Extract(b"", b"")))
+    export_salt = params.KDF.Expand(reg_secret, params.DST + b"ExportKey", params.KDF.Nx)
     export_secret = params.KDF.Extract(export_salt, pw_secret)
     return export_secret
 
@@ -73,10 +73,10 @@ def pwconf_challenge(params, SK: bytes, th: bytes, pk: bytes, reg_secret: bytes,
     r = params.KDF.Expand(SK, params.DST + b"OTP", params.KEM.Nct + 32)
     enc_c = xor(c + reg_secret, r)
 
-    prk_pc = params.KDF.Extract(SK, params.DST + b"PC" + th + enc_c + k)
-    client_confirm = params.KDF.Expand(prk_pc, params.DST + b"client_confirm", params.Nkc)
-    server_confirm = params.KDF.Expand(prk_pc, params.DST + b"server_confirm", params.Nkc)
-    server_key = params.KDF.Expand(prk_pc, params.DST + b"key", params.Nkey)
+    ikm_pc = params.DST + b"PC" + th + enc_c + k
+    client_confirm = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"client_confirm", params.Nkc)
+    server_confirm = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"server_confirm", params.Nkc)
+    server_key = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"key", params.Nkey)
 
     th_out = TH(params.KDF, params.DST, b"PC", th, enc_c, client_confirm, server_confirm)
     challenge = enc_c + client_confirm
@@ -102,13 +102,13 @@ def pwconf_respond(params, SK: bytes, th: bytes, pw_secret: bytes, challenge: by
     k = params.KEM.Decaps(c, sk)
     trace("pc_k", k)
 
-    prk_pc = params.KDF.Extract(SK, params.DST + b"PC" + th + enc_c + k)
-    client_confirm = params.KDF.Expand(prk_pc, params.DST + b"client_confirm", params.Nkc)
+    ikm_pc = params.DST + b"PC" + th + enc_c + k
+    client_confirm = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"client_confirm", params.Nkc)
     if client_confirm != client_confirm_target:
         raise AuthenticationError()
 
-    server_confirm = params.KDF.Expand(prk_pc, params.DST + b"server_confirm", params.Nkc)
-    client_key = params.KDF.Expand(prk_pc, params.DST + b"key", params.Nkey)
+    server_confirm = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"server_confirm", params.Nkc)
+    client_key = params.KDF.DeriveKey(SK, ikm_pc, params.DST + b"key", params.Nkey)
     th_out = TH(params.KDF, params.DST, b"PC", th, enc_c, client_confirm, server_confirm)
     # The export key is derived only once client_confirm has been verified.
     export_secret = DeriveExportSecret(params, pw_secret, reg_secret)

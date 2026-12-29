@@ -45,8 +45,8 @@ def cpaceoquake_initiator_finish(params, PRS: bytes, public_context: bytes, stat
     public_context2 = EncodePublicContext(prev_th=th1)
     msg, key2, th2 = oquake_respond(params.oquake_params, PRS, public_context2, key1, aad, oquake_init_msg, rng)
 
-    prk = params.KDF.Extract(key2, params.DST + b"CPaceOQUAKE" + th2 + key1)
-    client_key = params.KDF.Expand(prk, params.DST + b"key", params.Nkey)
+    client_key = params.KDF.DeriveKey(key2, params.DST + b"CPaceOQUAKE" + th2 + key1,
+                                      params.DST + b"key", params.Nkey)
     trace("cpaceoquake_key", client_key)
 
     return client_key, msg, th2
@@ -56,8 +56,8 @@ def cpaceoquake_responder_finish(params, state: Any, msg3: bytes, aad: bytes, rn
     (ctx2, key1) = state
     key2, th2 = oquake_finish(params.oquake_params, ctx2, msg3, aad, rng)
 
-    prk = params.KDF.Extract(key2, params.DST + b"CPaceOQUAKE" + th2 + key1)
-    server_key = params.KDF.Expand(prk, params.DST + b"key", params.Nkey)
+    server_key = params.KDF.DeriveKey(key2, params.DST + b"CPaceOQUAKE" + th2 + key1,
+                                      params.DST + b"key", params.Nkey)
     trace("cpaceoquake_key", server_key)
 
     return server_key, th2

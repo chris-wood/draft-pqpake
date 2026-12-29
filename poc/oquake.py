@@ -20,9 +20,9 @@ def decode_oquake_resp(params, resp_msg: bytes) -> Tuple[bytes, bytes]:
 
 
 def derive_effective_PRS(params, PRS: bytes, public_context: bytes, secret_context: bytes) -> bytes:
-    prk_ePRS = params.KDF.Extract(params.DST + b"OQUAKE-context",
-                                  lv_encode(PRS) + lv_encode(public_context) + lv_encode(secret_context))
-    return params.KDF.Expand(prk_ePRS, params.DST + b"effective_PRS", params.Nkey)
+    return params.KDF.DeriveKey(params.DST + b"OQUAKE-context",
+                                lv_encode(PRS) + lv_encode(public_context) + lv_encode(secret_context),
+                                params.DST + b"effective_PRS", params.Nkey)
 
 
 def oquake_init(params, PRS: bytes, public_context: bytes, secret_context: bytes, rng) -> Tuple[Any, bytes]:
@@ -35,13 +35,13 @@ def oquake_init(params, PRS: bytes, public_context: bytes, secret_context: bytes
     r = rng.random_bytes(params.Nr, "oquake_r")
 
     # T = XOR(ut, H(effective_PRS, rho, r))
-    prk_T_pad = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" + rho + r)
-    T_pad = params.KDF.Expand(prk_T_pad, params.DST + b"T_pad", params.BUA_sKEM.Nt)
+    T_pad = params.KDF.DeriveKey(effective_PRS, params.DST + b"OQUAKE" + rho + r,
+                                 params.DST + b"T_pad", params.BUA_sKEM.Nt)
     T = xor(ut, T_pad)
 
     # s = XOR(r, H(effective_PRS, rho, T))
-    prk_s_pad = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" + rho + T)
-    s_pad = params.KDF.Expand(prk_s_pad, params.DST + b"s_pad", params.Nr)
+    s_pad = params.KDF.DeriveKey(effective_PRS, params.DST + b"OQUAKE" + rho + T,
+                                 params.DST + b"s_pad", params.Nr)
     s = xor(r, s_pad)
 
     init_msg = s + T + rho
@@ -54,21 +54,20 @@ def oquake_respond(params, PRS: bytes, public_context: bytes, secret_context: by
 
     effective_PRS = derive_effective_PRS(params, PRS, public_context, secret_context)
 
-    prk_s_pad = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" + rho + T)
-    s_pad = params.KDF.Expand(prk_s_pad, params.DST + b"s_pad", params.Nr)
+    s_pad = params.KDF.DeriveKey(effective_PRS, params.DST + b"OQUAKE" + rho + T,
+                                 params.DST + b"s_pad", params.Nr)
     r = xor(s, s_pad)
 
-    prk_T_pad = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" + rho + r)
-    T_pad = params.KDF.Expand(prk_T_pad, params.DST + b"T_pad", params.BUA_sKEM.Nt)
+    T_pad = params.KDF.DeriveKey(effective_PRS, params.DST + b"OQUAKE" + rho + r,
+                                 params.DST + b"T_pad", params.BUA_sKEM.Nt)
     ut = xor(T, T_pad)
 
     pk = params.BUA_sKEM.Combine(ut, rho)
     (k, ct) = params.BUA_sKEM.Encaps(pk, rng)
 
-    prk_sk = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" +
-                                s + T + rho + pk + ct + k + lv_encode(aad))
-    h = params.KDF.Expand(prk_sk, params.DST + b"confirm", params.Nkc)
-    key = params.KDF.Expand(prk_sk, params.DST + b"key", params.Nkey)
+    ikm_sk = params.DST + b"OQUAKE" + s + T + rho + pk + ct + k + lv_encode(aad)
+    h = params.KDF.DeriveKey(effective_PRS, ikm_sk, params.DST + b"confirm", params.Nkc)
+    key = params.KDF.DeriveKey(effective_PRS, ikm_sk, params.DST + b"key", params.Nkey)
 
     resp_msg = ct + h
     th = TH(params.KDF, params.DST, b"OQUAKE", public_context, s, T, rho, ct, h)
@@ -91,13 +90,12 @@ def oquake_finish(params, state: Any, resp_msg: bytes, aad: bytes, rng) -> Tuple
     trace("oquake_k", k)
     trace("oquake_th", th)
 
-    prk_sk = params.KDF.Extract(effective_PRS, params.DST + b"OQUAKE" +
-                                s + T + rho + pk + ct + k + lv_encode(aad))
-    h_expected = params.KDF.Expand(prk_sk, params.DST + b"confirm", params.Nkc)
+    ikm_sk = params.DST + b"OQUAKE" + s + T + rho + pk + ct + k + lv_encode(aad)
+    h_expected = params.KDF.DeriveKey(effective_PRS, ikm_sk, params.DST + b"confirm", params.Nkc)
     if h != h_expected:
         return rng.random_bytes(params.Nkey, "random_key"), th
 
-    key = params.KDF.Expand(prk_sk, params.DST + b"key", params.Nkey)
+    key = params.KDF.DeriveKey(effective_PRS, ikm_sk, params.DST + b"key", params.Nkey)
     trace("oquake_key", key)
     return key, th
 
