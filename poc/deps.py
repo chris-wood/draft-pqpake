@@ -8,6 +8,7 @@ from util import lv_encode
 from xwing import GenerateKeyPairDerand, EncapsulateDerand, Decapsulate
 import mlkem
 import argon2
+import turboshake
 
 
 class KEM(ABC):
@@ -149,6 +150,23 @@ class HKDF(KDF):
             return a + b
         T = functools.reduce(concat, map(lambda c: c, Ts))
         return T[0:L]
+
+
+class TurboSHAKE256KDF(KDF):
+    """The KDF built on TurboSHAKE256 (RFC 9861), with Nx = 32:
+    Extract(salt, ikm) = TurboSHAKE256(lv_encode(salt) || ikm, 0x01, Nx) and
+    Expand(prk, info, L) = TurboSHAKE256(lv_encode(prk) || info, 0x02, L)."""
+
+    Nx = 32
+
+    def __init__(self):
+        KDF.__init__(self, "KDF-TurboSHAKE256")
+
+    def Extract(self, salt, ikm):
+        return turboshake.turboshake256(lv_encode(salt) + ikm, 0x01, self.Nx)
+
+    def Expand(self, prk, info, L):
+        return turboshake.turboshake256(lv_encode(prk) + info, 0x02, L)
 
 
 def TH(KDF: KDF, DST: bytes, label: bytes, *fields: bytes) -> bytes:

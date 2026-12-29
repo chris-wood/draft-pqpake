@@ -352,6 +352,7 @@ if __name__ == "__main__":
         write_rendering(vector["name"].lower(), vector)
 
     for identifier, generate in [("oquake-mlbuaskem1024", lambda i: [oquake_vector(i)]),
+                                 ("oquake-mlbuaskem1024-turboshake256", lambda i: [oquake_vector(i)]),
                                  ("oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4", lambda i: [oquakeplus_vector(i)]),
                                  ("cpaceoquake-x25519-mlbuaskem1024", lambda i: [cpaceoquake_vector(i)]),
                                  ("cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4", cpaceoquakeplus_vectors)]:

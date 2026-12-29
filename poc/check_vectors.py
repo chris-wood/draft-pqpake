@@ -1,7 +1,7 @@
 """
 Checks the primitives of this proof of concept against their published test
 vectors. The vector files of ML-KEM, X-Wing, and CPace are downloaded once, at
-pinned commits, into .cache/; the short vectors of RFC 5869 and RFC 9106 are
+pinned commits, into .cache/; the short vectors of RFC 5869, RFC 9106, and RFC 9861 are
 included below.
 """
 
@@ -13,6 +13,7 @@ import urllib.request
 import hashlib
 
 import argon2
+import turboshake
 import cpace
 import deps
 import mlkem
@@ -167,6 +168,17 @@ def check_hkdf():
     return passed, failed
 
 
+def check_turboshake256():
+    passed = failed = 0
+    for M, D, L, expected in turboshake.TEST_VECTORS:
+        if turboshake.turboshake256(M, D, L).hex().endswith(expected):
+            passed += 1
+        else:
+            failed += 1
+            print("TurboSHAKE256 failed:", len(M), D, L)
+    return passed, failed
+
+
 def check_argon2id():
     passed = failed = 0
     for P, S, K, X, p, T, m, t, tag in ARGON2ID_VECTORS:
@@ -181,7 +193,7 @@ def check_argon2id():
 if __name__ == "__main__":
     total_failed = 0
     for name, check in [("ML-KEM", check_mlkem), ("X-Wing", check_xwing), ("CPace", check_cpace),
-                        ("HKDF", check_hkdf), ("Argon2id", check_argon2id)]:
+                        ("HKDF", check_hkdf), ("Argon2id", check_argon2id), ("TurboSHAKE256", check_turboshake256)]:
         passed, failed = check()
         total_failed += failed
         print(f"{name}: {passed} passed, {failed} failed")

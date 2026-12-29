@@ -720,6 +720,21 @@ The security analysis of the protocols in this document models the KDF as a rand
 oracle. The KDF MUST therefore be one that is reasonably modeled as a random oracle,
 such as HKDF {{!RFC5869}} instantiated with SHA-256.
 
+This document defines two KDFs. HKDF-SHA-256 is HKDF instantiated with SHA-256, for which
+Nx = 32. KDF-TurboSHAKE256 is built on TurboSHAKE256 {{!TURBOSHAKE=RFC9861}}, using two
+domain separation bytes to distinguish Extract from Expand, and Nx = 32:
+
+- `Extract(salt, ikm) = TurboSHAKE256(M = lv_encode(salt) || ikm, D = 0x01, Nx)`
+- `Expand(prk, info, L) = TurboSHAKE256(M = lv_encode(prk) || info, D = 0x02, L)`
+
+KDF-TurboSHAKE256 lets implementations that already carry SHA-3 and SHAKE for ML-KEM avoid
+SHA-2, HMAC, and HKDF; see {{config-turboshake}} for the configurations that use it.
+
+[[OPEN ISSUE: KDF-TurboSHAKE256 is proposed so that future configurations with Kopis or
+FrodoKEM can match other specifications of the same constructions byte for byte, and to
+offer a SHA-3-based KDF. It may be replaced by another SHA-3-based instantiation, e.g.,
+SHA3-512 for Extract and SHAKE256 for Expand, or dropped.]]
+
 
 ## Key Stretching Function {#deps-ksf}
 
@@ -1979,7 +1994,7 @@ This section gives RECOMMENDED configurations for each of the four protocols spe
 The preferred configuration of each protocol uses ML-KEM-1024 in OQUAKE, which provides a larger security margin ({{params-oquake}}).
 Where CPace is used, it uses X25519, CPace's primary recommended suite, and CPaceOQUAKE+ uses X-Wing as the password confirmation KEM.
 The configurations with ML-KEM-768 can be considered when the bandwidth cost would otherwise be too high.
-Each configuration has an identifier containing the protocol name, CPace group (if any), BUA-sKEM, and password confirmation KEM (if any), each in lowercase and without punctuation, followed for the augmented protocols by the KSF and its parameters, e.g., `argon2id-m65536-t3-p4` for Argon2id with m = 65536 KiB, t = 3 passes, and p = 4 lanes.
+Each configuration has an identifier containing the protocol name, CPace group (if any), BUA-sKEM, and password confirmation KEM (if any), each in lowercase and without punctuation, followed for the augmented protocols by the KSF and its parameters, e.g., `argon2id-m65536-t3-p4` for Argon2id with m = 65536 KiB, t = 3 passes, and p = 4 lanes, and followed by the KDF if it is not HKDF-SHA-256, e.g., `turboshake256` for KDF-TurboSHAKE256.
 Since the identifier determines the DST, which enters every KDF and KSF input, this binds the configuration's components and parameters, including the KSF parameters, without sending them.
 
 The configurations are nested in the same way as the protocols themselves.
@@ -2165,6 +2180,30 @@ This corresponds to the `cpaceoquake-x25519-mlbuaskem768` configuration.
 - PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
 - DST: 90df917f00ba1fd72784641c45917f8cbbe11429191b29f278add3443943f2f9
 
+
+## Configurations with KDF-TurboSHAKE256 {#config-turboshake}
+
+The following configurations are the preferred configurations of OQUAKE and OQUAKE+, with
+KDF-TurboSHAKE256 ({deps-symmetric}) in place of HKDF-SHA-256 for every KDF of the
+configuration. They suit implementations that prefer to use only SHA-3-based primitives,
+apart from the BLAKE2b used inside Argon2id.
+
+### OQUAKE with ML-KEM-1024 and TurboSHAKE256 {#config-oquake-mlbuaskem1024-turboshake256}
+
+- Identifier: `oquake-mlbuaskem1024-turboshake256`
+- BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
+- KDF: KDF-TurboSHAKE256
+- DST: 74614682d4b1187eb715ed549a72595916c3f83fc5c7a1468a40110233f0ec9d
+
+### OQUAKE+ with ML-KEM-1024 and TurboSHAKE256 {#config-oquakeplus-mlbuaskem1024-mlkem1024-turboshake256}
+
+- Identifier: `oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4-turboshake256`
+- BUA-sKEM: ML-BUA-sKEM-1024 ({{tab-ml-bua-skem}})
+- PAKE-KDF: KDF-TurboSHAKE256
+- KEM: ML-KEM-1024 {{FIPS203}}, where Nseed = 64, Nct = 1568, and Npk = 1568.
+- PC-KDF: KDF-TurboSHAKE256
+- PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+- DST: c4ffabd349016f51920637dde4b80284971855ecacc9ac74410bb20e25c91b01
 
 ## Defining New Configurations
 
@@ -3085,6 +3124,12 @@ key upk output by KeyGen, and the ciphertext ct and shared secret k output by En
 This test vector uses the configuration `oquake-mlbuaskem1024`.
 
 {::include poc/vectors/oquake-mlbuaskem1024.md}
+
+### OQUAKE with KDF-TurboSHAKE256
+
+This test vector uses the configuration `oquake-mlbuaskem1024-turboshake256`.
+
+{::include poc/vectors/oquake-mlbuaskem1024-turboshake256.md}
 
 ## OQUAKE+ {#tv-oquakeplus}
 
