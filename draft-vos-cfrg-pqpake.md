@@ -1598,13 +1598,8 @@ The client initiates OQUAKE, and the server sends its password confirmation chal
 A high level overview of OQUAKE+ is below.
 
 ~~~aasvg
-<<<<<<< HEAD
 Client: PRS,salt,U,S,aad               Server: v,pk,reg_secret,
                                                U,S,aad
-=======
-Client: PRS,salt,U,S,pub_ctx,sec_ctx   Server: v,pk,reg_secret,
-                                               pub_ctx,sec_ctx
->>>>>>> origin/jvos/export-key
           ----------------------------------------
 ctx, msg1 = OQUAKE+.Init(                      |
   PRS,salt,U,S)                                |
@@ -1612,11 +1607,7 @@ ctx, msg1 = OQUAKE+.Init(                      |
             |--------------------------------->|
             |                                  |
             |                 ctx, msg2 = OQUAKE+.Respond(
-<<<<<<< HEAD
             |                   v,U,S,aad,msg1,pk,reg_secret)
-=======
-            |                   v,pub_ctx,sec_ctx,msg1,pk,reg_secret)
->>>>>>> origin/jvos/export-key
             |                                  |
             |               msg2               |
             |<---------------------------------|
@@ -1687,18 +1678,11 @@ Parameters:
 - OQUAKE, parameterized instance of OQUAKE
 - PC, password confirmation ({{pwconf}})
 
-<<<<<<< HEAD
 def Respond(v, U, S, aad, init_msg, pk, reg_secret):
   public_context = EncodePublicContext(U, S)
   oquake_resp, SK, th = OQUAKE.Respond(v, public_context, None, aad,
                                        init_msg)
   state, challenge = PC.Challenge(SK, th, pk, reg_secret)
-=======
-def Respond(v, public_context, secret_context, init_msg, pk,
-            reg_secret):
-  oquake_resp, SK, th = OQUAKE.Respond(v, public_context, secret_context, init_msg)
-  state, challenge = PC.Challenge(SK, th, pk, reg_secret)
->>>>>>> origin/jvos/export-key
   resp_msg = (oquake_resp, challenge)
   return state, resp_msg
 ~~~
@@ -1778,13 +1762,8 @@ A complete protocol flow is shown below. The client needs the salt before the
 protocol starts; see {{gen-verifiers}}.
 
 ~~~aasvg
-<<<<<<< HEAD
 Client: PRS,salt,U,S,aad               Server: v,pk,reg_secret,
                                                U,S,aad
-=======
-Client: PRS,salt,U,S,pub_ctx,sec_ctx   Server: v,pk,reg_secret,
-                                               pub_ctx,sec_ctx
->>>>>>> origin/jvos/export-key
           ----------------------------------------
 ctx, msg1 = CPaceOQUAKE+.Init(                 |
   PRS,salt,U,S)                                |
@@ -1803,11 +1782,7 @@ ctx, msg1 = CPaceOQUAKE+.Init(                 |
             |--------------------------------->|
             |                                  |
             |       ctx, msg4 = CPaceOQUAKE+.ResponderContinue(
-<<<<<<< HEAD
             |         ctx,msg3,aad,pk,reg_secret)
-=======
-            |         ctx,msg3,pk,reg_secret)
->>>>>>> origin/jvos/export-key
             |                                  |
             |               msg4               |
             |<---------------------------------|
@@ -1933,15 +1908,9 @@ Parameters:
 - CPaceOQUAKE, parameterized instance of CPaceOQUAKE
 - PC, password confirmation ({{pwconf}})
 
-<<<<<<< HEAD
 def ResponderContinue(state, msg3, aad, pk, reg_secret):
   SK, th = CPaceOQUAKE.ResponderFinish(state, msg3, aad)
   return PC.Challenge(SK, th, pk, reg_secret)
-=======
-def ResponderContinue(state, msg3, pk, reg_secret):
-  SK, th = CPaceOQUAKE.ResponderFinish(state, msg3)
-  return PC.Challenge(SK, th, pk, reg_secret)
->>>>>>> origin/jvos/export-key
 ~~~
 
 ### Client Finish
