@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="en" class="Internet-Draft">
+<head>
+<meta charset="utf-8">
+<meta content="Common,Latin" name="scripts">
+<meta content="initial-scale=1.0" name="viewport">
+<title>OQUAKE+: An Augmented Post-Quantum Password-Authenticated Key Exchange</title>
+<meta content="Jelle Vos" name="author">
+<meta content="Stanislaw Jarecki" name="author">
+<meta content="Christopher A. Wood" name="author">
+<meta content="
+       This document specifies OQUAKE+, a post-quantum augmented password-authenticated key exchange
+(PAKE) protocol. OQUAKE+ is suitable for client-server settings where only
+one party (the client) knows the password, and the server stores a verifier for it. It takes three
+messages and provides security against a quantum-capable attacker. 
+       OQUAKE+ is obtained by applying a transformation to OQUAKE, a post-quantum symmetric PAKE. This
+document defines that transformation, which consists of registration and password confirmation, so that it
+can also be applied to other symmetric PAKEs that share OQUAKE's interface. It also
+provides recommended configurations for OQUAKE+. 
+    " name="description">
+<meta content="xml2rfc 3.35.0" name="generator">
+<meta content="draft-vos-cfrg-oquake-plus-latest" name="ietf.draft">
+<!-- Generator version information:
+  xml2rfc 3.35.0
+    Python 3.14.10
+    ConfigArgParse 1.10.2
+    google-i18n-address 3.1.1
+    intervaltree 3.2.1
+    Jinja2 3.1.6
+    lxml 6.2.1
+    natsort 8.4.0
+    platformdirs 4.14.9
+    pycountry 24.6.1
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
+-->
+<link href="draft-vos-cfrg-oquake-plus.xml" rel="alternate" type="application/rfc+xml">
+<link href="#copyright" rel="license">
+<style type="text/css">@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Lora SemiBold'), local('Lora-SemiBold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-semibold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --background-color: #fff;
+  --text-color: #222;
+  --title-color: #191919;
+  --link-color: #2a6496;
+  --highlight-color: #f9f9f9;
+  --line-color: #eee;
+  --pilcrow-weak: #ddd;
+  --pilcrow-strong: #bbb;
+  --small-font-size: 14.5px;
+  --font-mono: 'Oxygen Mono', monospace;
+  --font-title: "Sofia Sans Semi Condensed", sans-serif;
+  scrollbar-color: #bbb #eee;
+}
+body {
+  max-width: 600px;
+  margin: 75px auto;
+  padding: 0 5px;
+  color: var(--text-color);
+  background-color: var(--background-color);
+  font: 16px/22px "Lora", serif;
+  scroll-behavior: smooth;
+}
+
+.ears {
+  display: none;
+}
+
+/* headings */
+section {
+  clear: both;
+}
+.section-number {
+  padding-right: 0.5em;
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-title);
+  font-weight: 680;
+  margin: 0.8em 0 0.3em;
+  font-size-adjust: 0.5;
+  color: var(--title-color);
+}
+h1 {
+  &#title {
+    font-size: 32px;
+    line-height: 40px;
+    clear: both;
+    margin: 1.5em 0 0.2em;
+  }
+  &#rfcnum {
+    margin: 1.5em 0 0.2em;
+    & + h1#title {
+      margin: 0.2em 0;
+    }
+  }
+}
+
+h1, h2, h3 {
+  font-size: 22px;
+  line-height: 27px;
+}
+h4, h5, h6 {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+/* general structure */
+.author {
+  padding-bottom: 0.3em;
+  vertical-align: top;
+}
+#abstract+p {
+  font-size: 18px;
+  line-height: 24px;
+  & code, & samp, & tt {
+    font-size: 16px;
+    line-height: 0;
+  }
+}
+
+p {
+  padding: 0;
+  margin: 0.5em 0;
+  text-align: left;
+}
+div {
+  margin: 0;
+}
+.alignRight {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    margin: 0;
+    float: right;
+    clear: both;
+  }
+  & > *:nth-child(2) {
+    clear: both;
+    display: block;
+    border: none;
+  }
+}
+svg {
+  display: block;
+  /* font-family isn't space-separated, but =~ will have to do */
+  &[font-family~="monospace" i], & [font-family~="monospace" i] {
+    font-family: var(--font-mono);
+  }
+}
+.alignCenter {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    /* this isn't optimal, but it's an existence proof.  PrinceXML doesn't
+       support flexbox yet.
+    */
+    display: table;
+    margin: 0 auto;
+  }
+}
+
+/* lists */
+ol, ul {
+  padding: 0;
+  margin: 0 0 0.5em 2em;
+  & :is(ol, ul) {
+    margin-left: 1em;
+  }
+}
+li {
+  margin: 0 0 0.25em 0;
+}
+ul.empty, .ulEmpty {
+  list-style-type: none;
+  & li {
+    margin-top: 0.5em;
+  }
+}
+:is(ul, ol).compact, .ulCompact, .olCompact {
+  margin: 0 0 0 2em;
+  & li {
+    margin: 0;
+    & :first-child { margin-top: 0; }
+    & :last-child { margin-bottom: 0; }
+  }
+}
+
+/* definition lists */
+dl {
+  clear: left;
+  --indent: 3ch;
+  /* --indent: attr(indent ch); not supported in any browser, but we can dream */
+  &.olPercent {
+    --indent: 5ch;
+    & > dt {
+      min-width: calc(var(--indent) - 2ch);
+      float: none;
+    }
+  }
+
+  dl > dd > & {
+    margin-top: 0.5em;
+    margin-bottom: 0;
+  }
+
+  &:not(.dlNewline) > dt {
+    float: left;
+    margin-right: 2ch;
+    min-width: 8ch;
+  }
+  & > dd {
+    margin-bottom: .8em;
+    margin-left: var(--indent) !important; /* stupid element overrides */
+    min-height: 2ex;
+  }
+}
+:is(dl.compact, .dlCompact) > dd {
+  margin-bottom: 0;
+  & > :is(:first-child, .break:first-child + *) {
+    margin-top: 0;
+  }
+  & > :is(:last-child) {
+    margin-bottom: 0;
+  }
+}
+:is(dd, span).break {
+  display: none;
+}
+
+/* links */
+a {
+  text-decoration: none;
+  &[href] {
+    color: var(--link-color);
+    &:hover { text-decoration: underline; }
+    &.selfRef {
+      color: var(--text-color);
+      &:hover {
+        text-decoration: none;
+        background-color: var(--highlight-color);
+      }
+    }
+  }
+}
+.iref + a[href].internal {
+  color: var(--text-color);
+}
+a.xref:is(.cite, .auto), :is(#status-of-memo, #copyright) a {
+  white-space: nowrap;
+}
+
+/* Figures */
+tt, code, pre {
+  background-color: var(--highlight-color);
+  font: 14px/22px var(--font-mono);
+}
+tt, code {
+  /* changing the font for inline elements leads to different ascender
+     and descender heights; as we want to retain baseline alignment,
+     remove leading to avoid altering the final height of lines
+     note: this fails if these blocks take an entire line,
+     a different solution would be great */
+  line-height: 0;
+}
+:is(h1, h2, h3, h4, h5, h6) :is(tt, code) {
+  font-size: 84%;
+}
+pre {
+  border: 1px solid var(--line-color);
+  font-size: 13.5px;
+  line-height: 16px;
+  letter-spacing: -0.2px;
+  margin: 5px;
+  padding: 5px;
+}
+img {
+  max-width: 100%;
+}
+figure {
+  margin: 0.5em 0;
+  padding: 0;
+  & blockquote {
+    margin: 0.8em 0.4em 0.4em;
+  }
+}
+figcaption, caption {
+  font-style: italic;
+  margin: 0.5em 1.5em;
+  text-align: left;
+  caption-side: bottom;
+}
+@media screen {
+  /* Auto-collapse boilerplate. */
+  :is(#status-of-memo, #copyright) {
+    & p {
+      margin: -2px 0;
+      max-height: 0;
+      transition: max-height 2s ease, margin 0.5s ease 0.5s;
+      overflow: hidden;
+    }
+    &:hover p,
+    & h2:target ~ p {
+      margin: 0.5em 0;
+      max-height: 500px;
+      overflow: auto;
+    }
+  }
+  pre, svg {
+    display: inline-block;
+    /* In the horizontal direction, sometimes people make over-sized figures.
+       Scrollbars for those is therefore necessary: auto adds them as necessary..
+       In the vertical direction, the line-height can combine with the font
+       asender/descender height to produce scrollbars: hidden avoids that. */
+    overflow: auto hidden;
+  }
+  pre {
+    max-width: 100%;
+    width: calc(100% - 22px - 1em);
+  }
+  svg {
+    max-width: calc(100% - 22px - 1em);
+  }
+  figure pre {
+    display: block;
+    width: calc(100% - 25px);
+  }
+  :is(pre, svg) + .pilcrow {
+    display: inline-block;
+    vertical-align: text-bottom;
+    padding-bottom: 8px;
+  }
+}
+
+/* aside, blockquote */
+aside, blockquote {
+  margin-left: 0;
+  padding: 0 2em;
+  font-style: italic;
+}
+blockquote {
+  margin: 1em 0;
+  border-left: 2px var(--pilcrow-strong) solid;
+}
+cite {
+  display: block;
+  text-align: right;
+  font-style: italic;
+}
+
+/* tables */
+table {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  &.right { margin-left: auto; }
+  &.center { margin-left: auto; margin-right: auto; }
+  &.left { margin-right: auto; }
+  & .text-left { text-align: left; }
+  & .text-center { text-align: center; }
+  & .text-right { text-align: right; }
+  & caption {
+    margin: 0;
+    padding: 3px 0 3px 1em;
+  }
+  & p { margin: 0; }
+}
+
+thead, tbody {
+  border: 1px solid var(--line-color);
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 10px;
+}
+th {
+  background-color: var(--line-color);
+}
+:is(tr:nth-child(2n), thead+tbody > tr:nth-child(2n+1)) > td {
+  background-color: var(--background-color);
+}
+:is(tr:nth-child(2n+1), thead+tbody > tr:nth-child(2n)) > td {
+  background-color: var(--highlight-color);
+}
+
+/* pilcrow */
+a.pilcrow {
+  margin-left: 3px;
+  opacity: 0.2;
+  user-select: none;
+  &[href] {
+    color: var(--pilcrow-weak);
+    &:hover { text-decoration: none; }
+  }
+  @media not print {
+    :hover > &, &:focus {
+      opacity: 1;
+    }
+    &[href]:hover {
+      color: var(--pilcrow-strong);
+      background-color: transparent;
+    }
+  }
+  @media print {
+    display: none;
+  }
+}
+
+/* misc */
+hr {
+  border: 0;
+  border-top: 1px solid var(--line-color);
+}
+.bcp14 {
+  font-variant: small-caps;
+  font-weight: 600;
+  font-size: var(--small-font-size);
+}
+.role {
+  font-variant: all-small-caps;
+}
+sub, sup {
+  line-height: 1;
+  font-size: 80%;
+}
+
+/* info block */
+#identifiers {
+  margin: 0;
+  font-size: var(--small-font-size);
+  line-height: 18px;
+  --identifier-width: 15ch;
+  & dt {
+    width: var(--identifier-width);
+    min-width: var(--identifier-width);
+    clear: left;
+    float: left;
+    text-align: right;
+    margin-right: 1ch;
+  }
+  & dd {
+    margin: 0;
+    margin-left: calc(1em + var(--identifier-width)) !important;
+    min-width: 5em;
+  }
+  & .authors {
+    & .author {
+      display: inline-block;
+      margin-right: 1.5em;
+    }
+    & .org {
+      font-style: italic;
+    }
+  }
+}
+
+/* The prepared/rendered info at the very bottom of the page */
+.docInfo {
+  color: #999;
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 2em;
+  & .prepared {
+    float: right;
+  }
+}
+
+/* table of contents */
+#toc {
+  padding: 0.75em 0 2em 0;
+  margin-bottom: 1em;
+
+  & nav {
+    & ul {
+      margin: 0 0.5em 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & li {
+      line-height: 1.3em;
+      margin: 2px 0;
+      padding-left: 1.2em;
+      text-indent: -1.2em;
+    }
+  }
+  & a.xref {
+    white-space: normal;
+  }
+}
+
+.references {
+  & > dt {
+    text-align: right;
+    font-weight: bold;
+    min-width: 10ch;
+    margin-right: 1.5ch;
+    &:target::before {
+      content: "⇒";
+      margin: 0 10px 0 -25px;
+    }
+  }
+  & > dd {
+    margin-left: 12ch !important;
+    overflow: visible;
+    & .refInstance {
+      margin-bottom: 0.8em;
+    }
+    & .ascii {
+      margin-bottom: 0.25em;
+    }
+  }
+}
+
+#rfc\.index\.index + ul {
+  margin-left: 0;
+}
+
+/* authors */
+address.vcard {
+  font-style: normal;
+  max-width: 20em;
+  margin: 1em auto 1em 0;
+
+  & .nameRole {
+    font-weight: 700;
+    margin-left: 0;
+  }
+  & .label {
+    margin: 0.5em 0;
+  }
+  & .type {
+    display: none;
+  }
+  & .alternative-contact {
+    margin: 0.5em 0 0.25em 0;
+  }
+  & .non-ascii {
+    margin: 0 0 0 2em;
+  }
+  & div.left {
+    text-align: left;
+  }
+  & div.right {
+    text-align: right;
+  }
+}
+
+hr.addr {
+  border-top: 1px dashed;
+  margin: 0;
+  color: #ddd;
+  max-width: calc(100% - 16px);
+}
+@media (min-width: 500px) {
+  #authors-addresses {
+    & > section {
+      column-count: 2;
+      column-gap: 20px;
+    }
+    & > section > h2 {
+      column-span: all;
+    }
+    /* hack for break-inside: avoid-column */
+    & address {
+      display: inline-block;
+      break-inside: avoid-column;
+    }
+  }
+}
+
+/* Comments */
+.rfcEditorRemove {
+  & p:first-of-type {
+    font-style: italic;
+  }
+}
+.cref {
+  background-color: rgba(249, 232, 105, 0.3);
+  padding: 2px 4px;
+}
+.crefSource {
+  font-style: italic;
+}
+
+@media screen {
+  #toc {
+    & nav {
+      font-family: var(--font-title);
+      font-weight: 360;
+      & > ul { margin-bottom: 2em; }
+      & ul {
+        margin: 0 0 0 4px;
+        & :is(p, li) {
+          margin: 2px 0;
+        }
+      }
+    }
+    & a.toplink {
+      float: right;
+    }
+  }
+}
+@media not screen {
+  #toc a.toplink {
+    display: none;
+  }
+}
+
+
+/* TOC layout for smaller screens */
+@media screen and (max-width: 929px) {
+  #toc {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    padding: 1px 0 0 0;
+    margin: 0;
+    border-bottom: 1px solid #ccc;
+    opacity: 0.6;
+    & h2 {
+      margin: 0;
+      padding: 2px 0 2px 6px;
+      padding-right: 1em;
+      font-size: 18px;
+      line-height: 24px;
+      min-width: 190px;
+      text-align: right;
+      background-color: #444;
+      color: white;
+      cursor: pointer;
+      &::before { /* css hamburger */
+        float: right;
+        position: relative;
+        width: 1em;
+        height: 1px;
+        left: -164px;
+        margin: 8px 0 0 0;
+        background: white none repeat scroll 0 0;
+        box-shadow: 0 4px 0 0 white, 0 8px 0 0 white;
+        content: "";
+      }
+    }
+    & nav {
+      display: none;
+      background-color: var(--background-color);
+      padding: 0.5em 1em 1em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      height: calc(100vh - 48px);
+      border-left: 1px solid #ddd;
+    }
+    &.active {
+      opacity: 1;
+      & nav { display: block; }
+    }
+    /* Make the collapsed ToC header render white on gray also when it's a link */
+    & h2 a,
+    & h2 a:is(:link, :focus, :hover),
+    & a.toplink,
+    & a.toplink:hover {
+      color: white;
+      background-color: #444;
+      text-decoration: none;
+    }
+    & a.toplink {
+      margin: 2px 0.5em 0;
+    }
+  }
+}
+
+/* TOC layout for wide screens */
+@media screen and (min-width: 930px) {
+  body {
+    padding-right: 360px;
+    padding-right: calc(min(180px + 20%, 500px));
+  }
+  #toc {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    right: calc(50vw - 480px);
+    width: 312px;
+    margin: 0;
+    padding: 0;
+    z-index: 1;
+    & h2 {
+      margin: 0;
+      padding: 0.25em 1em 1em 0;
+    }
+    & nav {
+      display: block;
+      height: calc(90vh - 84px);
+      bottom: 0;
+      padding: 0.5em 0 2em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    & a.toplink {
+      margin: 8px 0.5em 0;
+    }
+  }
+  img { /* future proofing */
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* pagination */
+@media print {
+  body {
+    width: 100%;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+  #n-copyright-notice {
+    border-bottom: none;
+  }
+  #toc {
+    page-break-before: always;
+    border-top: none;
+    padding-top: 0;
+  }
+  #n-introduction {
+    page-break-before: always;
+  }
+  figure, pre, .vcard {
+    page-break-inside: avoid;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  :is(h2, h3, h4, h5, h6)+*, dd {
+    page-break-before: avoid;
+  }
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 10pt;
+  }
+  table {
+    border: 1px solid #ddd;
+  }
+  td {
+    border-top: 1px solid #ddd;
+  }
+}
+
+@page :first {
+  padding-top: 0;
+  @top-left {
+    content: normal;
+    border: none;
+  }
+  @top-center {
+    content: normal;
+    border: none;
+  }
+  @top-right {
+    content: normal;
+    border: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin-bottom: 45mm;
+  padding-top: 20px;
+}
+
+/* Dark mode. */
+@media (prefers-color-scheme: dark) {
+:root {
+  --background-color: #121212;
+  --text-color: #f0f0f0;
+  --title-color: #fff;
+  --link-color: #4da4f0;
+  --highlight-color: #282828;
+  --line-color: #444;
+  --pilcrow-weak: #444;
+  --pilcrow-strong: #666;
+  scrollbar-color: #777 #333;
+}
+}
+
+/* SVG Trick: a prefix match works because only black and white are allowed */
+svg {
+  & :is([stroke="black"], [stroke^="#000"]) {
+    stroke: var(--text-color);
+  }
+  & :is([stroke="white"], [stroke^="#fff"]) {
+    stroke: var(--background-color);
+  }
+  & :is([fill="black"], [fill^="#000"], :not([fill], [fill] *)) {
+    fill: var(--text-color);
+  }
+  & :is([fill="white"], [fill^="#fff"]) {
+    fill: var(--background-color);
+  }
+}
+</style>
+
+</head>
+<body class="xml2rfc">
+<table class="ears">
+<thead><tr>
+<td class="left">Internet-Draft</td>
+<td class="center">OQUAKE+</td>
+<td class="right">December 2026</td>
+</tr></thead>
+<tfoot><tr>
+<td class="left">Vos, et al.</td>
+<td class="center">Expires 2 July 2027</td>
+<td class="right">[Page]</td>
+</tr></tfoot>
+</table>
+<div id="external-metadata" class="document-information"></div>
+<div id="internal-metadata" class="document-information">
+<dl id="identifiers">
+<dt class="label-workgroup">Workgroup:</dt>
+<dd class="workgroup">Network Working Group</dd>
+<dt class="label-internet-draft">Internet-Draft:</dt>
+<dd class="internet-draft">draft-vos-cfrg-oquake-plus-latest</dd>
+<dt class="label-published">Published:</dt>
+<dd class="published">
+<time datetime="2026-12-29" class="published">29 December 2026</time>
+    </dd>
+<dt class="label-intended-status">Intended Status:</dt>
+<dd class="intended-status">Informational</dd>
+<dt class="label-expires">Expires:</dt>
+<dd class="expires"><time datetime="2027-07-02">2 July 2027</time></dd>
+<dt class="label-authors">Authors:</dt>
+<dd class="authors">
+<div class="author">
+      <div class="author-name">J. Vos</div>
+<div class="org">Apple, Inc.</div>
+</div>
+<div class="author">
+      <div class="author-name">S. Jarecki</div>
+<div class="org">University of California, Irvine</div>
+</div>
+<div class="author">
+      <div class="author-name">C. A. Wood</div>
+<div class="org">Cloudflare</div>
+</div>
+</dd>
+</dl>
+</div>
+<h1 id="title">OQUAKE+: An Augmented Post-Quantum Password-Authenticated Key Exchange</h1>
+<section id="section-abstract">
+      <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
+<p id="section-abstract-1">This document specifies OQUAKE+, a post-quantum augmented password-authenticated key exchange
+(PAKE) protocol. OQUAKE+ is suitable for client-server settings where only
+one party (the client) knows the password, and the server stores a verifier for it. It takes three
+messages and provides security against a quantum-capable attacker.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">OQUAKE+ is obtained by applying a transformation to OQUAKE, a post-quantum symmetric PAKE. This
+document defines that transformation, which consists of registration and password confirmation, so that it
+can also be applied to other symmetric PAKEs that share OQUAKE's interface. It also
+provides recommended configurations for OQUAKE+.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+</section>
+<section class="note rfcEditorRemove" id="section-note.1">
+      <h2 id="name-about-this-document">
+<a href="#name-about-this-document" class="section-name selfRef">About This Document</a>
+      </h2>
+<p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
+<p id="section-note.1-2">
+        Status information for this document may be found at <span><a href="https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake-plus/">https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake-plus/</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+<p id="section-note.1-3">
+        Discussion of this document takes place on the
+        CFRG Crypto Forum Research Group mailing list (<span><a href="mailto:cfrg@ietf.org">mailto:cfrg@ietf.org</a></span>),
+        which is archived at <span><a href="https://mailarchive.ietf.org/arch/browse/cfrg/">https://mailarchive.ietf.org/arch/browse/cfrg/</a></span>.
+        Subscribe at <span><a href="https://www.ietf.org/mailman/listinfo/cfrg/">https://www.ietf.org/mailman/listinfo/cfrg/</a></span>.<a href="#section-note.1-3" class="pilcrow">¶</a></p>
+<p id="section-note.1-4">Source for this draft and an issue tracker can be found at
+        <span><a href="https://github.com/chris-wood/draft-pqpake">https://github.com/chris-wood/draft-pqpake</a></span>.<a href="#section-note.1-4" class="pilcrow">¶</a></p>
+</section>
+<div id="status-of-memo">
+<section id="section-boilerplate.1">
+        <h2 id="name-status-of-this-memo">
+<a href="#name-status-of-this-memo" class="section-name selfRef">Status of This Memo</a>
+        </h2>
+<p id="section-boilerplate.1-1">
+        This Internet-Draft is submitted in full conformance with the
+        provisions of BCP 78 and BCP 79.<a href="#section-boilerplate.1-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-2">
+        Internet-Drafts are working documents of the Internet Engineering Task
+        Force (IETF). Note that other groups may also distribute working
+        documents as Internet-Drafts. The list of current Internet-Drafts is
+        at <span><a href="https://datatracker.ietf.org/drafts/current/">https://datatracker.ietf.org/drafts/current/</a></span>.<a href="#section-boilerplate.1-2" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-3">
+        Internet-Drafts are draft documents valid for a maximum of six months
+        and may be updated, replaced, or obsoleted by other documents at any
+        time. It is inappropriate to use Internet-Drafts as reference
+        material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-4">
+        This Internet-Draft will expire on 2 July 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="copyright">
+<section id="section-boilerplate.2">
+        <h2 id="name-copyright-notice">
+<a href="#name-copyright-notice" class="section-name selfRef">Copyright Notice</a>
+        </h2>
+<p id="section-boilerplate.2-1">
+            Copyright (c) 2026 IETF Trust and the persons identified as the
+            document authors. All rights reserved.<a href="#section-boilerplate.2-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.2-2">
+            This document is subject to BCP 78 and the IETF Trust's Legal
+            Provisions Relating to IETF Documents
+            (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
+            publication of this document. Please review these documents
+            carefully, as they describe your rights and restrictions with
+            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="toc">
+<section id="section-toc.1">
+        <a href="#" onclick="scroll(0,0)" class="toplink">▲</a><h2 id="name-table-of-contents">
+<a href="#name-table-of-contents" class="section-name selfRef">Table of Contents</a>
+        </h2>
+<nav class="toc"><ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
+            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2.2.1">
+                <p id="section-toc.1-1.2.2.1.1" class="keepWithNext"><a href="#section-2.1" class="auto internal xref">2.1</a>.  <a href="#name-definitions-from-oquake" class="internal xref">Definitions from OQUAKE</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-cryptographic-dependencies" class="internal xref">Cryptographic Dependencies</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
+                <p id="section-toc.1-1.3.2.1.1"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-key-encapsulation-mechanism" class="internal xref">Key Encapsulation Mechanism with Key Derivation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
+                <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-key-stretching-function" class="internal xref">Key Stretching Function</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-pake-to-apake-transformatio" class="internal xref">PAKE-to-aPAKE Transformation</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1">
+                <p id="section-toc.1-1.4.2.1.1"><a href="#section-4.1" class="auto internal xref">4.1</a>.  <a href="#name-offline-registration" class="internal xref">Offline Registration</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1.2.1">
+                    <p id="section-toc.1-1.4.2.1.2.1.1"><a href="#section-4.1.1" class="auto internal xref">4.1.1</a>.  <a href="#name-generating-verifiers" class="internal xref">Generating Verifiers</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1.2.2">
+                    <p id="section-toc.1-1.4.2.1.2.2.1"><a href="#section-4.1.2" class="auto internal xref">4.1.2</a>.  <a href="#name-client-registration" class="internal xref">Client Registration</a></p>
+</li>
+                </ul>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2">
+                <p id="section-toc.1-1.4.2.2.1"><a href="#section-4.2" class="auto internal xref">4.2</a>.  <a href="#name-password-confirmation" class="internal xref">Password Confirmation</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-the-oquake-protocol" class="internal xref">The OQUAKE+ Protocol</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
+                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-initiation" class="internal xref">Initiation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
+                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-response" class="internal xref">Response</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-finish" class="internal xref">Finish</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.4">
+                <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-verify" class="internal xref">Verify</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-configurations" class="internal xref">Configurations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
+                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-common-parameters" class="internal xref">Common Parameters</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
+                <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-oquake-with-ml-kem-1024" class="internal xref">OQUAKE+ with ML-KEM-1024</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
+                <p id="section-toc.1-1.6.2.3.1"><a href="#section-6.3" class="auto internal xref">6.3</a>.  <a href="#name-oquake-with-ml-kem-768" class="internal xref">OQUAKE+ with ML-KEM-768</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4">
+                <p id="section-toc.1-1.6.2.4.1"><a href="#section-6.4" class="auto internal xref">6.4</a>.  <a href="#name-oquake-with-ml-kem-1024-and" class="internal xref">OQUAKE+ with ML-KEM-1024 and KDF-TurboSHAKE256</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.5">
+                <p id="section-toc.1-1.6.2.5.1"><a href="#section-6.5" class="auto internal xref">6.5</a>.  <a href="#name-defining-new-configurations" class="internal xref">Defining New Configurations</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-implementation-consideratio" class="internal xref">Implementation Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.1">
+                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="auto internal xref">8.1</a>.  <a href="#name-identities" class="internal xref">Identities</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.2">
+                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-export-key" class="internal xref">Export Key</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.3">
+                <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-verifier-compromise" class="internal xref">Verifier Compromise</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.4">
+                <p id="section-toc.1-1.8.2.4.1"><a href="#section-8.4" class="auto internal xref">8.4</a>.  <a href="#name-timing-attacks-on-password-" class="internal xref">Timing Attacks on Password Confirmation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.5">
+                <p id="section-toc.1-1.8.2.5.1"><a href="#section-8.5" class="auto internal xref">8.5</a>.  <a href="#name-maturity-of-the-analysis" class="internal xref">Maturity of the Analysis</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.1">
+                <p id="section-toc.1-1.10.2.1.1"><a href="#section-10.1" class="auto internal xref">10.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.2">
+                <p id="section-toc.1-1.10.2.2.1"><a href="#section-10.2" class="auto internal xref">10.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-deriving-parameters" class="internal xref">Deriving parameters</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
+            <p id="section-toc.1-1.12.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-message-encodings" class="internal xref">Message Encodings</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
+                <p id="section-toc.1-1.12.2.1.1"><a href="#appendix-B.1" class="auto internal xref">B.1</a>.  <a href="#name-password-confirmation-messa" class="internal xref">Password Confirmation Message Encoding</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2">
+                <p id="section-toc.1-1.12.2.2.1"><a href="#appendix-B.2" class="auto internal xref">B.2</a>.  <a href="#name-oquake-message-encoding" class="internal xref">OQUAKE+ Message Encoding</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.3">
+                <p id="section-toc.1-1.12.2.3.1"><a href="#appendix-B.3" class="auto internal xref">B.3</a>.  <a href="#name-registration-message-encodi" class="internal xref">Registration Message Encoding</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#appendix-C" class="auto internal xref">Appendix C</a>.  <a href="#name-test-vectors" class="internal xref">Test Vectors</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
+            <p id="section-toc.1-1.14.1"><a href="#appendix-D" class="auto internal xref"></a><a href="#name-authors-addresses" class="internal xref">Authors' Addresses</a></p>
+</li>
+        </ul>
+</nav>
+</section>
+</div>
+<div id="introduction">
+<section id="section-1">
+      <h2 id="name-introduction">
+<a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
+      </h2>
+<p id="section-1-1">Asymmetric (or Augmented) Password Authenticated Key Exchange (aPAKE)
+protocols are designed to provide password authentication and
+mutually authenticated key exchange in a client-server setting
+without relying on a public key infrastructure (PKI) and without
+disclosing passwords to servers or other entities other than the client
+machine. The only stage where PKI is required is during a client's registration.
+OPAQUE-3DH <span>[<a href="#OPAQUE" class="cite xref">OPAQUE</a>]</span> and SPAKE2+ <span>[<a href="#SPAKE2PLUS" class="cite xref">SPAKE2PLUS</a>]</span>
+are two examples of specified aPAKE protocols. Neither provides security against a quantum-capable
+attacker; see <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-9.2" class="relref">Section 9.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">This document specifies OQUAKE+, a post-quantum aPAKE. It is built from the post-quantum symmetric
+PAKE OQUAKE <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span> in two steps:<a href="#section-1-2" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-1-3">
+<li id="section-1-3.1">
+          <p id="section-1-3.1.1"><a href="#apake-transform" class="auto internal xref">Section 4</a> defines a PAKE-to-aPAKE transformation, which adds registration and password
+confirmation to a symmetric PAKE.<a href="#section-1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-1-3.2">
+          <p id="section-1-3.2.1"><a href="#oquakeplus" class="auto internal xref">Section 5</a> applies this transformation to OQUAKE, which yields OQUAKE+.<a href="#section-1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ol>
+<p id="section-1-4">This document specifies only what OQUAKE+ adds to OQUAKE, so an implementer needs both documents;
+<a href="#from-oquake" class="auto internal xref">Section 2.1</a> lists what it takes from <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>. <span>[<a href="#CPACEOQUAKE" class="cite xref">CPACEOQUAKE</a>]</span> applies the same transformation
+to a hybrid of CPace and OQUAKE. <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-2" class="relref">Section 2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span> compares the use cases of these protocols.<a href="#section-1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="conventions-and-definitions">
+<section id="section-2">
+      <h2 id="name-conventions-and-definitions">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-conventions-and-definitions" class="section-name selfRef">Conventions and Definitions</a>
+      </h2>
+<p id="section-2-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
+"<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
+described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
+appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<div id="from-oquake">
+<section id="section-2.1">
+        <h3 id="name-definitions-from-oquake">
+<a href="#section-2.1" class="section-number selfRef">2.1. </a><a href="#name-definitions-from-oquake" class="section-name selfRef">Definitions from OQUAKE</a>
+        </h3>
+<p id="section-2.1-1">This document uses the following definitions from <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span> without repeating them.<a href="#section-2.1-1" class="pilcrow">¶</a></p>
+<span id="name-definitions-from-oquake-2"></span><div id="tab-from-oquake">
+<table class="center" id="table-1">
+          <caption>
+<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#name-definitions-from-oquake-2" class="selfRef">Definitions from OQUAKE</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Definition</th>
+              <th class="text-left" rowspan="1" colspan="1">Specified in</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Notation and pseudocode, including <code>random</code>, <code>XOR</code>, <code>lv_encode</code>, <code>lv_decode</code>, and <code>None</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-3.1" class="relref">Section 3.1</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">KEM syntax: Encaps, Decaps, Nct, and Npk</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-4.1" class="relref">Section 4.1</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">BUA-sKEM, ML-BUA-sKEM-768, and ML-BUA-sKEM-1024</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-4.2" class="relref">Section 4.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">KDF: Extract, Expand, Nx, HKDF-SHA-256, and KDF-TurboSHAKE256</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-4.3" class="relref">Section 4.3</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Common PAKE interface: PRS, U, S, aad, public_context, and session key</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-5" class="relref">Section 5</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Transcript hash th and the function TH</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-5.1" class="relref">Section 5.1</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Use of th and DST by an outer protocol</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-5.2" class="relref">Section 5.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">OQUAKE.Init, OQUAKE.Respond, and OQUAKE.Finish</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-6" class="relref">Section 6</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Configuration identifiers, and the DST derived from them</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-7.1" class="relref">Section 7.1</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">EncodePublicContext and the OQUAKE message encodings</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-B" class="relref">Appendix B</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Requirements for transport mappings</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-C" class="relref">Appendix C</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>
+</td>
+            </tr>
+          </tbody>
+        </table>
+</div>
+</section>
+</div>
+</section>
+</div>
+<div id="crypto-deps">
+<section id="section-3">
+      <h2 id="name-cryptographic-dependencies">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-cryptographic-dependencies" class="section-name selfRef">Cryptographic Dependencies</a>
+      </h2>
+<p id="section-3-1">In addition to the dependencies of OQUAKE, a BUA-sKEM and a KDF, OQUAKE+ has two dependencies:<a href="#section-3-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3-2.1">
+          <p id="section-3-2.1.1">Key Encapsulation Mechanism (KEM) with key derivation from a seed; <a href="#deps-kem" class="auto internal xref">Section 3.1</a><a href="#section-3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-3-2.2">
+          <p id="section-3-2.2.1">Key Stretching Function (KSF); <a href="#deps-ksf" class="auto internal xref">Section 3.2</a><a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<div id="deps-kem">
+<section id="section-3.1">
+        <h3 id="name-key-encapsulation-mechanism">
+<a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-key-encapsulation-mechanism" class="section-name selfRef">Key Encapsulation Mechanism with Key Derivation</a>
+        </h3>
+<p id="section-3.1-1">Password confirmation uses an IND-CCA-secure KEM with key
+derivation from a seed. It provides the KEM functions of <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>, with the following function in place of KeyGen:<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.1-2.1">
+            <p id="section-3.1-2.1.1">DeriveKeyPair(seed): Deterministic algorithm to derive a key pair
+<code>(sk, pk)</code> from the byte string <code>seed</code>, where <code>seed</code> <span class="bcp14">MUST</span> have <code>Nseed</code> bytes.<a href="#section-3.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.1-2.2">
+            <p id="section-3.1-2.2.1">Nseed: The length in bytes of the seed used to derive a key pair.<a href="#section-3.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-3.1-3">The configurations
+in this document (<a href="#configurations" class="auto internal xref">Section 6</a>) use ML-KEM-768 and ML-KEM-1024 <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, for which
+DeriveKeyPair uses the seed directly: it is <code>KeyGen_internal(seed[0:32], seed[32:64])</code>.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="deps-ksf">
+<section id="section-3.2">
+        <h3 id="name-key-stretching-function">
+<a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-key-stretching-function" class="section-name selfRef">Key Stretching Function</a>
+        </h3>
+<p id="section-3.2-1">This specification makes use of a Key Stretching Function (KSF), which is a slow
+and expensive cryptographic hash function with the following API:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.2-2.1">
+            <p id="section-3.2-2.1.1">Stretch(msg, salt, L): Apply a key stretching function to stretch the input <code>msg</code>
+and salt <code>salt</code>, hardening it against offline dictionary attacks. This function also
+needs to satisfy collision resistance. The output is a string of L bytes.<a href="#section-3.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-3.2-3">The configurations in this document use Argon2id <span>[<a href="#ARGON2" class="cite xref">ARGON2</a>]</span> as the KSF, with the
+parameters of its SECOND <span class="bcp14">RECOMMENDED</span> option (<span><a href="https://rfc-editor.org/rfc/rfc9106#section-4" class="relref">Section 4</a> of [<a href="#ARGON2" class="cite xref">ARGON2</a>]</span>): m = 2^16 KiB of
+memory, t = 3 passes, and p = 4 lanes. For Argon2id with memory m, t passes, and p lanes,
+<code>Stretch(msg, salt, L)</code> is <code>Argon2(P = msg, S = salt, p, T = L, m, t, v = 0x13, K = "",
+X = "", y = 2)</code> as defined in <span><a href="https://rfc-editor.org/rfc/rfc9106#section-3.2" class="relref">Section 3.2</a> of [<a href="#ARGON2" class="cite xref">ARGON2</a>]</span>. The KSF remains a configuration
+parameter, so that a configuration with a different KSF or different KSF parameters can
+be defined if Argon2id or its parameters need to change (<a href="#configurations" class="auto internal xref">Section 6</a>). A different
+choice of KSF parameters always results in a different configuration identifier, and
+therefore a different DST.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
+<p id="section-3.2-4">Some deployments may want to choose KSF parameters per user, e.g., to raise them over
+time. Such parameters would have to reach the client, e.g., together with the salt, and
+the client would need to enforce a minimum that it does not go below, since an attacker
+that can change the parameters can weaken them. This document does not specify such a
+mechanism.<a href="#section-3.2-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="apake-transform">
+<section id="section-4">
+      <h2 id="name-pake-to-apake-transformatio">
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-pake-to-apake-transformatio" class="section-name selfRef">PAKE-to-aPAKE Transformation</a>
+      </h2>
+<p id="section-4-1">The transformation transforms a symmetric PAKE into an asymmetric (augmented) PAKE, in which the
+server stores a verifier for the client's password, instead of the password itself.
+It is a close variant of the `augmented PAKE' constructions presented in <span>[<a href="#LLH24" class="cite xref">LLH24</a>]</span> and in <span>[<a href="#Gu24" class="cite xref">Gu24</a>]</span>.
+The symmetric PAKE implements the common interface of <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>, and the transformation uses only
+the session key and the transcript hash that it outputs.
+The functions in this section use the configuration's PC-KDF, PC-KSF, and KEM as their KDF, KSF, and KEM,
+whereas the symmetric PAKE uses the PAKE-KDF (<a href="#configurations" class="auto internal xref">Section 6</a>).<a href="#section-4-1" class="pilcrow">¶</a></p>
+<p id="section-4-2">The verifier consists of three parts, derived from the output of a key stretching function on the client's password and a random secret.
+The first Nv bytes of the KSF output are denoted v, which makes up the first part of the verifier.
+The remaining Nsec bytes, which we call pw_secret, are combined with reg_secret, a secret random value generated at registration, to derive a KEM key pair.
+The public key of this key pair and reg_secret are the second and third parts of the verifier.
+This KEM does not have to be a BUA-sKEM.
+The client also derives an export secret from pw_secret and reg_secret (<a href="#export-key" class="auto internal xref">Section 8.2</a>), which the server does not learn.<a href="#section-4-2" class="pilcrow">¶</a></p>
+<p id="section-4-3">In each session, the client and server first run the symmetric PAKE with v instead of the PRS, yielding session key SK and transcript hash th.
+The server then uses SK, th, the KEM public key pk, and reg_secret to challenge the client to prove knowledge of pw_secret (<a href="#pwconf" class="auto internal xref">Section 4.2</a>).
+Password confirmation relies on SK for confidentiality, so it cannot be used as a standalone protocol and <span class="bcp14">SHOULD NOT</span> be used outside of this transformation.<a href="#section-4-3" class="pilcrow">¶</a></p>
+<div id="section-4-4">
+        <div class="alignLeft art-svg artwork" id="section-4-4.1">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="288" width="512" viewBox="0 0 512 288" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+            <path d="M 120,48 L 120,224" fill="none" stroke="black"></path>
+            <path d="M 168,64 L 168,112" fill="none" stroke="black"></path>
+            <path d="M 168,176 L 168,224" fill="none" stroke="black"></path>
+            <path d="M 192,232 L 192,256" fill="none" stroke="black"></path>
+            <path d="M 224,144 L 224,168" fill="none" stroke="black"></path>
+            <path d="M 264,232 L 264,256" fill="none" stroke="black"></path>
+            <path d="M 288,64 L 288,112" fill="none" stroke="black"></path>
+            <path d="M 288,176 L 288,224" fill="none" stroke="black"></path>
+            <path d="M 344,48 L 344,224" fill="none" stroke="black"></path>
+            <path d="M 168,64 L 288,64" fill="none" stroke="black"></path>
+            <path d="M 80,96 L 160,96" fill="none" stroke="black"></path>
+            <path d="M 296,96 L 384,96" fill="none" stroke="black"></path>
+            <path d="M 168,112 L 288,112" fill="none" stroke="black"></path>
+            <path d="M 168,176 L 288,176" fill="none" stroke="black"></path>
+            <path d="M 88,208 L 160,208" fill="none" stroke="black"></path>
+            <path d="M 296,208 L 384,208" fill="none" stroke="black"></path>
+            <path d="M 168,224 L 288,224" fill="none" stroke="black"></path>
+            <path d="M 152,256 L 192,256" fill="none" stroke="black"></path>
+            <path d="M 264,256 L 304,256" fill="none" stroke="black"></path>
+            <polygon class="arrowhead" points="360,208 348,202.4 348,213.6" fill="black" transform="rotate(180,352,208)"></polygon>
+            <polygon class="arrowhead" points="360,96 348,90.4 348,101.6" fill="black" transform="rotate(180,352,96)"></polygon>
+            <polygon class="arrowhead" points="312,256 300,250.4 300,261.6" fill="black" transform="rotate(0,304,256)"></polygon>
+            <polygon class="arrowhead" points="304,208 292,202.4 292,213.6" fill="black" transform="rotate(180,296,208)"></polygon>
+            <polygon class="arrowhead" points="304,96 292,90.4 292,101.6" fill="black" transform="rotate(180,296,96)"></polygon>
+            <polygon class="arrowhead" points="168,208 156,202.4 156,213.6" fill="black" transform="rotate(0,160,208)"></polygon>
+            <polygon class="arrowhead" points="168,96 156,90.4 156,101.6" fill="black" transform="rotate(0,160,96)"></polygon>
+            <polygon class="arrowhead" points="160,256 148,250.4 148,261.6" fill="black" transform="rotate(180,152,256)"></polygon>
+            <polygon class="arrowhead" points="120,208 108,202.4 108,213.6" fill="black" transform="rotate(0,112,208)"></polygon>
+            <polygon class="arrowhead" points="120,96 108,90.4 108,101.6" fill="black" transform="rotate(0,112,96)"></polygon>
+            <g class="text">
+              <text x="124" y="36">Client</text>
+              <text x="348" y="36">Server</text>
+              <text x="224" y="84">Symmetric</text>
+              <text x="64" y="100">v</text>
+              <text x="228" y="100">PAKE</text>
+              <text x="400" y="100">v</text>
+              <text x="224" y="132">|</text>
+              <text x="212" y="148">SK</text>
+              <text x="244" y="148">th</text>
+              <text x="228" y="196">Password</text>
+              <text x="40" y="212">pw_secret</text>
+              <text x="228" y="212">confirmation</text>
+              <text x="408" y="212">pk,</text>
+              <text x="468" y="212">reg_secret</text>
+              <text x="64" y="260">client_key,</text>
+              <text x="128" y="260">th,</text>
+              <text x="360" y="260">server_key,</text>
+              <text x="420" y="260">th</text>
+              <text x="72" y="276">export_secret</text>
+            </g>
+          </svg><a href="#section-4-4.1" class="pilcrow">¶</a>
+</div>
+</div>
+<div id="offline-registration">
+<section id="section-4.1">
+        <h3 id="name-offline-registration">
+<a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-offline-registration" class="section-name selfRef">Offline Registration</a>
+        </h3>
+<p id="section-4.1-1">This subsection specifies functions for generating a verifier and
+a protocol for registering clients.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
+<div id="gen-verifiers">
+<section id="section-4.1.1">
+          <h4 id="name-generating-verifiers">
+<a href="#section-4.1.1" class="section-number selfRef">4.1.1. </a><a href="#name-generating-verifiers" class="section-name selfRef">Generating Verifiers</a>
+          </h4>
+<p id="section-4.1.1-1">Verifiers are random-looking values derived from password-related strings from which it is computationally impractical to derive the password-related string.
+To make verifiers unique between different users with the same password or servers that they interact with, we employ a salt, a user account identifier, and an optional server identifier.
+The same identifiers also make up the public_context of each session (<a href="#asymmetric-identities" class="auto internal xref">Section 8.1</a>).
+GenVerifierMaterial first compresses PRS, U, and S with the KDF, so that the KSF
+takes a fixed-length input. The material required for the verifier is generated as follows:<a href="#section-4.1.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.1.1-2">
+<pre>
+GenVerifierMaterial
+
+Input:
+- PRS, password-related string, a byte string
+- salt, client-specific salt, a byte string
+- U and S, client and server identifiers
+
+Output:
+- v, the first part of the verifier, a byte string of Nv bytes
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- KSF, a parameterized KSF instance
+- DST, domain separation tag, a byte string
+
+def GenVerifierMaterial(PRS, salt, U, S):
+  ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                          lv_encode(U) || lv_encode(S))
+  material = KSF.Stretch(ksf_input, salt, Nv + Nsec)
+  v = material[0:Nv]
+  pw_secret = material[Nv:Nv + Nsec]
+  return v, pw_secret
+</pre><a href="#section-4.1.1-2" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1.1-3">The KEM key pair is derived from pw_secret and reg_secret as follows:<a href="#section-4.1.1-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.1.1-4">
+<pre>
+DeriveKEMSeed
+
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
+
+Output:
+- kem_seed, the seed for KEM.DeriveKeyPair, a byte string of KEM.Nseed bytes
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def DeriveKEMSeed(pw_secret, reg_secret):
+  prk = KDF.Extract(pw_secret, DST || "KEMSeed" || reg_secret)
+  kem_seed = KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
+  return kem_seed
+</pre><a href="#section-4.1.1-4" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1.1-5">The client's export secret (<a href="#export-key" class="auto internal xref">Section 8.2</a>) is derived from pw_secret and reg_secret as follows:<a href="#section-4.1.1-5" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.1.1-6">
+<pre>
+DeriveExportSecret
+
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
+
+Output:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def DeriveExportSecret(pw_secret, reg_secret):
+  export_salt = KDF.Expand(reg_secret, DST || "ExportKey", KDF.Nx)
+  export_secret = KDF.Extract(export_salt, pw_secret)
+  return export_secret
+</pre><a href="#section-4.1.1-6" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1.1-7">Applications do not use export_secret directly. They derive keys from it with Export,
+which, like the exporter of TLS 1.3 (<span><a href="https://rfc-editor.org/rfc/rfc8446#section-7.5" class="relref">Section 7.5</a> of [<a href="#RFC8446" class="cite xref">RFC8446</a>]</span>), takes a label, a context,
+and an output length:<a href="#section-4.1.1-7" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.1.1-8">
+<pre>
+Export
+
+Input:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+- label, a byte string that identifies the use of the exported key
+- context, optional context for the exported key, a byte string
+- L, the length of the exported key in bytes
+
+Output:
+- exported_key, a byte string of L bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Export(export_secret, label, context, L):
+  info = DST || "Export" || lv_encode(label) || lv_encode(context)
+  exported_key = KDF.Expand(export_secret, info, L)
+  return exported_key
+</pre><a href="#section-4.1.1-8" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1.1-9">To derive the verifier (v, pk, reg_secret), along with the client's export secret, we use the following function:<a href="#section-4.1.1-9" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.1.1-10">
+<pre>
+GenVerifier
+
+Input:
+- PRS, password-related string, a byte string
+- salt, client-specific salt, a byte string
+- U and S, client and server identifiers
+
+Output:
+- v, the first part of the verifier, a byte string of Nv bytes
+- pk, the second part of the verifier, a KEM public key
+- reg_secret, the third part of the verifier, a secret random value of 32 bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Parameters:
+- KEM, a KEM instance
+
+def GenVerifier(PRS, salt, U, S):
+  v, pw_secret = GenVerifierMaterial(PRS, salt, U, S)
+  reg_secret = random(32)
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+  return v, pk, reg_secret, export_secret
+</pre><a href="#section-4.1.1-10" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1.1-11">The server <span class="bcp14">MUST</span> store pk and reg_secret; it <span class="bcp14">MUST NOT</span> store pw_secret.
+The client keeps export_secret, if it uses one, and <span class="bcp14">MUST NOT</span> send it to the server.
+A fresh reg_secret <span class="bcp14">MUST</span> be generated for each registration.
+The server sends reg_secret to the client only in encrypted form during password confirmation (<a href="#pwconf" class="auto internal xref">Section 4.2</a>), so the client does not need to store it.<a href="#section-4.1.1-11" class="pilcrow">¶</a></p>
+<p id="section-4.1.1-12">Because the KSF is deliberately expensive, a client <span class="bcp14">MAY</span> compute (v, pw_secret) once and store it in place of PRS, and use the stored values instead of calling GenVerifierMaterial when initiating the protocol.
+The stored (v, pw_secret) <span class="bcp14">SHOULD</span> be protected in the same way as PRS, since it allows authenticating as the client to that server.<a href="#section-4.1.1-12" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="client-registration">
+<section id="section-4.1.2">
+          <h4 id="name-client-registration">
+<a href="#section-4.1.2" class="section-number selfRef">4.1.2. </a><a href="#name-client-registration" class="section-name selfRef">Client Registration</a>
+          </h4>
+<p id="section-4.1.2-1">The registration phase consists of one message sent from the client to the server. This message
+contains the verifier (v, pk, reg_secret) and a 32-byte salt.
+The server stores this information corresponding to the client for future use in the verification flow.
+This phase requires a secure channel from client to server in order to transfer the verifier.
+The salt can be sent in plain text.
+In some cases, there may not be a secure channel, but the server may already know the password.
+In such cases, the server <span class="bcp14">MAY</span> instead choose the salt, compute the verifier on behalf of the client using GenVerifier, store it, and erase the password, pw_secret, and export_secret.
+Since such a server knew the export secret, the client <span class="bcp14">SHOULD NOT</span> rely on keys exported from such a registration (<a href="#export-key" class="auto internal xref">Section 8.2</a>).<a href="#section-4.1.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.1.2-2">We recommend that the salt is a random byte string: <code>salt = random(32)</code>.
+The client needs the salt before it sends its first protocol message, since the symmetric PAKE already runs over v.
+It can store the salt, or derive it from some client-specific value that it knows and can retain locally.
+Otherwise, it obtains the salt from the server, which can send it in plain text, in an additional round trip before the protocol starts.
+That round trip requires the client to first identify its registration to the server.<a href="#section-4.1.2-2" class="pilcrow">¶</a></p>
+<p id="section-4.1.2-3">A high level flow overview of the registration flow is below.<a href="#section-4.1.2-3" class="pilcrow">¶</a></p>
+<div id="section-4.1.2-4">
+            <div class="alignLeft art-svg artwork" id="section-4.1.2-4.1">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="192" width="536" viewBox="0 0 536 192" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+                <path d="M 104,72 L 104,168" fill="none" stroke="black"></path>
+                <path d="M 328,80 L 328,168" fill="none" stroke="black"></path>
+                <path d="M 64,48 L 368,48" fill="none" stroke="black"></path>
+                <path d="M 112,112 L 320,112" fill="none" stroke="black"></path>
+                <path d="M 64,176 L 368,176" fill="none" stroke="black"></path>
+                <polygon class="arrowhead" points="328,112 316,106.4 316,117.6" fill="black" transform="rotate(0,320,112)"></polygon>
+                <g class="text">
+                  <text x="32" y="36">Client:</text>
+                  <text x="84" y="36">PRS,</text>
+                  <text x="128" y="36">salt,</text>
+                  <text x="164" y="36">U,</text>
+                  <text x="184" y="36">S</text>
+                  <text x="328" y="36">Server:</text>
+                  <text x="376" y="36">N/A</text>
+                  <text x="24" y="68">(v,</text>
+                  <text x="56" y="68">pk,</text>
+                  <text x="120" y="68">reg_secret)</text>
+                  <text x="176" y="68">=</text>
+                  <text x="252" y="68">GenVerifier(PRS,</text>
+                  <text x="344" y="68">salt,</text>
+                  <text x="380" y="68">U,</text>
+                  <text x="404" y="68">S)</text>
+                  <text x="212" y="100">salt,v,pk,reg_secret,U,S</text>
+                  <text x="256" y="148">Store</text>
+                  <text x="304" y="148">(salt</text>
+                  <text x="348" y="148">v,</text>
+                  <text x="376" y="148">pk,</text>
+                  <text x="440" y="148">reg_secret,</text>
+                  <text x="500" y="148">U,</text>
+                  <text x="524" y="148">S)</text>
+                </g>
+              </svg><a href="#section-4.1.2-4.1" class="pilcrow">¶</a>
+</div>
+</div>
+</section>
+</div>
+</section>
+</div>
+<div id="pwconf">
+<section id="section-4.2">
+        <h3 id="name-password-confirmation">
+<a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-password-confirmation" class="section-name selfRef">Password Confirmation</a>
+        </h3>
+<p id="section-4.2-1">Password confirmation is a challenge-response exchange after the symmetric PAKE finishes.
+Both parties input the key SK and the transcript hash th output by the symmetric PAKE.
+The server must also input the client's registered public key pk and reg_secret, while the client inputs the corresponding pw_secret.
+The server creates a challenge in the form of a KEM ciphertext encapsulated for that pk, which it encrypts together with reg_secret using SK.
+The client decrypts both using SK and proves that it can decapsulate the ciphertext.
+It does so by deriving the KEM's secret decapsulation key from pw_secret and reg_secret.
+Since reg_secret reaches the client in encrypted form, the time the client takes to derive the KEM key pair does not help an attacker that does not know the verifier to perform offline password guessing (<a href="#timing" class="auto internal xref">Section 8.4</a>).
+The challenge also contains client_confirm, which depends on SK and on the encapsulated key.
+It lets the client check that the server knows both, which requires the full verifier (v, pk, reg_secret) or the password.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
+<p id="section-4.2-2">The state returned by Challenge holds the server's candidate session key.
+This key <span class="bcp14">MUST NOT</span> be released to the calling application, used to protect traffic, or otherwise acted upon before Verify has confirmed the client's response.
+Implementations <span class="bcp14">SHOULD</span> keep the state opaque so that server_key is reachable only as the return value of Verify.<a href="#section-4.2-2" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2-3">
+<pre>
+PC.Challenge
+
+Input:
+- SK, the key output by the symmetric PAKE, a byte string
+- th, the transcript hash output by the symmetric PAKE, a byte string
+- pk, part of the client's registered verifier, a KEM public key
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
+
+Output:
+- state, opaque state for the server to store
+- challenge, a protocol message for the server to send to the client
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Challenge(SK, th, pk, reg_secret):
+  (k, c) = KEM.Encaps(pk)
+  r = KDF.Expand(SK, DST || "OTP", Nct + 32)
+  enc_c = XOR(c || reg_secret, r)
+
+  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
+  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
+  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
+  server_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+
+  th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
+  challenge = (enc_c, client_confirm)
+
+  return State(server_confirm, server_key, th_out), challenge
+</pre><a href="#section-4.2-3" class="pilcrow">¶</a>
+</div>
+<p id="section-4.2-4">The client decrypts the KEM ciphertext and reg_secret using SK, re-derives the KEM key pair from pw_secret and reg_secret, and decapsulates the ciphertext to derive the password confirmation values and its session key.
+It aborts if the server-provided confirmation value does not match its own.
+Otherwise, it returns its session key, its own confirmation value, the transcript hash, and its export secret, which it derives only after client_confirm verifies.<a href="#section-4.2-4" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2-5">
+<pre>
+PC.Respond
+
+Input:
+- SK, the key output by the symmetric PAKE, a byte string
+- th, the transcript hash output by the symmetric PAKE, a byte string
+- pw_secret, the password-derived secret output by GenVerifierMaterial, a byte string of Nsec bytes
+- challenge, the server's password confirmation challenge
+
+Output:
+- client_key, a byte string of Nkey bytes
+- server_confirm, a protocol message for the client to send to the server, a byte string of Nkc bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Respond(SK, th, pw_secret, challenge):
+  (enc_c, client_confirm_target) = challenge
+
+  r = KDF.Expand(SK, DST || "OTP", Nct + 32)
+  c_and_secret = XOR(enc_c, r)
+  c = c_and_secret[0:Nct]
+  reg_secret = c_and_secret[Nct:Nct + 32]
+
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
+
+  try:
+    k = KEM.Decaps(c, sk)
+  catch DecapsError:
+    raise AuthenticationError
+
+  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
+  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
+  if client_confirm != client_confirm_target:
+    raise AuthenticationError
+
+  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
+  client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+  th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+
+  return client_key, server_confirm, th_out, export_secret
+</pre><a href="#section-4.2-5" class="pilcrow">¶</a>
+</div>
+<p id="section-4.2-6">Upon receipt of the response, the server validates that the password confirmation
+value matches its own value. If the value does not match, the server aborts.
+Otherwise, the server outputs its session key and the transcript hash.<a href="#section-4.2-6" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-4.2-7">
+<pre>
+PC.Verify
+
+Input:
+- state, opaque state produced by Challenge
+- server_confirm_target, the client's response, a byte string
+
+Output:
+- server_key, a byte string of Nkey bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+def Verify(state, server_confirm_target):
+  (server_confirm, server_key, th_out) = state
+  if server_confirm != server_confirm_target:
+    raise AuthenticationError
+  return server_key, th_out
+</pre><a href="#section-4.2-7" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+</section>
+</div>
+<div id="oquakeplus">
+<section id="section-5">
+      <h2 id="name-the-oquake-protocol">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-the-oquake-protocol" class="section-name selfRef">The OQUAKE+ Protocol</a>
+      </h2>
+<p id="section-5-1">OQUAKE+ is the augmented PAKE obtained by applying the transformation of <a href="#apake-transform" class="auto internal xref">Section 4</a> to OQUAKE.
+The client initiates OQUAKE, and the server sends its password confirmation challenge together with its OQUAKE response, so the protocol consists of three messages.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-2">A high level overview of OQUAKE+ is below.<a href="#section-5-2" class="pilcrow">¶</a></p>
+<div id="section-5-3">
+        <div class="alignLeft art-svg artwork" id="section-5-3.1">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="416" width="512" viewBox="0 0 512 416" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+            <path d="M 104,96 L 104,240" fill="none" stroke="black"></path>
+            <path d="M 104,288 L 104,376" fill="none" stroke="black"></path>
+            <path d="M 136,256 L 136,264" fill="none" stroke="black"></path>
+            <path d="M 384,72 L 384,144" fill="none" stroke="black"></path>
+            <path d="M 384,192 L 384,336" fill="none" stroke="black"></path>
+            <path d="M 88,64 L 400,64" fill="none" stroke="black"></path>
+            <path d="M 112,128 L 376,128" fill="none" stroke="black"></path>
+            <path d="M 112,224 L 376,224" fill="none" stroke="black"></path>
+            <path d="M 112,320 L 376,320" fill="none" stroke="black"></path>
+            <path d="M 88,384 L 400,384" fill="none" stroke="black"></path>
+            <polygon class="arrowhead" points="384,320 372,314.4 372,325.6" fill="black" transform="rotate(0,376,320)"></polygon>
+            <polygon class="arrowhead" points="384,128 372,122.4 372,133.6" fill="black" transform="rotate(0,376,128)"></polygon>
+            <polygon class="arrowhead" points="120,224 108,218.4 108,229.6" fill="black" transform="rotate(180,112,224)"></polygon>
+            <g class="text">
+              <text x="32" y="36">Client:</text>
+              <text x="132" y="36">PRS,salt,U,S,aad</text>
+              <text x="344" y="36">Server:</text>
+              <text x="444" y="36">v,pk,reg_secret,</text>
+              <text x="408" y="52">U,S,aad</text>
+              <text x="20" y="84">ctx,</text>
+              <text x="60" y="84">msg1</text>
+              <text x="88" y="84">=</text>
+              <text x="152" y="84">OQUAKE+.Init(</text>
+              <text x="60" y="100">PRS,salt,U</text>
+              <text x="116" y="100">S)</text>
+              <text x="244" y="116">msg1</text>
+              <text x="260" y="164">ctx,</text>
+              <text x="300" y="164">msg2</text>
+              <text x="328" y="164">=</text>
+              <text x="404" y="164">OQUAKE+.Respond(</text>
+              <text x="376" y="180">v,U,S,aad,msg1,pk,reg_secret)</text>
+              <text x="244" y="212">msg2</text>
+              <text x="48" y="260">client_key,</text>
+              <text x="116" y="260">msg3</text>
+              <text x="160" y="260">th,</text>
+              <text x="232" y="260">export_secret</text>
+              <text x="296" y="260">=</text>
+              <text x="132" y="276">OQUAKE+.Finish(ctx,msg2,aad)</text>
+              <text x="244" y="308">msg3</text>
+              <text x="184" y="356">server_key,</text>
+              <text x="244" y="356">th</text>
+              <text x="264" y="356">=</text>
+              <text x="372" y="356">OQUAKE+.Verify(ctx,msg3)</text>
+              <text x="384" y="372">|</text>
+              <text x="76" y="404">output</text>
+              <text x="152" y="404">client_key,</text>
+              <text x="212" y="404">th</text>
+              <text x="348" y="404">output</text>
+              <text x="424" y="404">server_key,</text>
+              <text x="484" y="404">th</text>
+            </g>
+          </svg><a href="#section-5-3.1" class="pilcrow">¶</a>
+</div>
+</div>
+<p id="section-5-4">OQUAKE+ is parameterized by a BUA-sKEM, KEM, KDF, and KSF; see <a href="#configurations" class="auto internal xref">Section 6</a> for the <span class="bcp14">RECOMMENDED</span> configurations.
+The byte-level encoding of the OQUAKE+ protocol messages is specified in <a href="#encodings" class="auto internal xref">Appendix B</a>.<a href="#section-5-4" class="pilcrow">¶</a></p>
+<div id="initiation">
+<section id="section-5.1">
+        <h3 id="name-initiation">
+<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-initiation" class="section-name selfRef">Initiation</a>
+        </h3>
+<p id="section-5.1-1">Init derives the verifier material from the client's password (<a href="#gen-verifiers" class="auto internal xref">Section 4.1.1</a>) and initiates OQUAKE with v in place of PRS.
+The client and server identifiers used at registration also make up the public_context (<a href="#asymmetric-identities" class="auto internal xref">Section 8.1</a>).<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.1-2">
+<pre>
+OQUAKE+.Init
+
+Input:
+- PRS, password-related string, a byte string
+- salt, client-specific salt, a byte string
+- U and S, client and server identifiers used at registration
+
+Output:
+- state, opaque state for the initiator to store
+- msg, a protocol message for the initiator to send to the responder
+
+Parameters:
+- OQUAKE, parameterized instance of OQUAKE
+
+def Init(PRS, salt, U, S):
+  (v, pw_secret) = GenVerifierMaterial(PRS, salt, U, S)
+  public_context = EncodePublicContext(U, S)
+  ctx, msg = OQUAKE.Init(v, public_context, None)
+  return State(ctx, pw_secret), msg
+</pre><a href="#section-5.1-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="response">
+<section id="section-5.2">
+        <h3 id="name-response">
+<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-response" class="section-name selfRef">Response</a>
+        </h3>
+<p id="section-5.2-1">The server responds to OQUAKE and challenges the client to confirm its password.
+As described in <a href="#pwconf" class="auto internal xref">Section 4.2</a>, the server_key held in the returned state <span class="bcp14">MUST NOT</span> be used before Verify succeeds.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.2-2">
+<pre>
+OQUAKE+.Respond
+
+Input:
+- v, part of the client's registered verifier, a byte string of Nv bytes
+- U and S, client and server identifiers used at registration
+- aad, optional associated data, a byte string
+- init_msg, the initiator's protocol message
+- pk, part of the client's registered verifier, a KEM public key
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
+
+Output:
+- state, opaque state for the server to store values to complete the protocol
+- resp_msg, a protocol message for the responder to send to the initiator
+
+Parameters:
+- OQUAKE, parameterized instance of OQUAKE
+- PC, password confirmation
+
+def Respond(v, U, S, aad, init_msg, pk, reg_secret):
+  public_context = EncodePublicContext(U, S)
+  oquake_resp, SK, th = OQUAKE.Respond(v, public_context, None, aad,
+                                       init_msg)
+  state, challenge = PC.Challenge(SK, th, pk, reg_secret)
+  resp_msg = (oquake_resp, challenge)
+  return state, resp_msg
+</pre><a href="#section-5.2-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="oquakeplus-finish">
+<section id="section-5.3">
+        <h3 id="name-finish">
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-finish" class="section-name selfRef">Finish</a>
+        </h3>
+<p id="section-5.3-1">As part of Finish, the client finishes OQUAKE and responds to the password confirmation challenge.
+It raises an AuthenticationError if password confirmation fails.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.3-2">
+<pre>
+OQUAKE+.Finish
+
+Input:
+- state, opaque state produced by Init
+- resp_msg, the responder's protocol message
+- aad, optional associated data, a byte string
+
+Output:
+- client_key, a byte string of Nkey bytes
+- response, a protocol message for the client to send to the server
+- th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- OQUAKE, parameterized instance of OQUAKE
+- PC, password confirmation
+
+def Finish(state, resp_msg, aad):
+  (ctx, pw_secret) = state
+  (oquake_resp, challenge) = resp_msg
+
+  SK, th = OQUAKE.Finish(ctx, oquake_resp, aad)
+
+  return PC.Respond(SK, th, pw_secret, challenge)
+</pre><a href="#section-5.3-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="oquakeplus-verify">
+<section id="section-5.4">
+        <h3 id="name-verify">
+<a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-verify" class="section-name selfRef">Verify</a>
+        </h3>
+<p id="section-5.4-1">Verify checks the client's password confirmation value and outputs the server's session key and the transcript hash.<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-5.4-2">
+<pre>
+OQUAKE+.Verify
+
+Input:
+- state, opaque state produced by Respond
+- response, the client's response message, a byte string
+
+Output:
+- server_key, a byte string of Nkey bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- PC, password confirmation
+
+def Verify(state, response):
+  return PC.Verify(state, response)
+</pre><a href="#section-5.4-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+</section>
+</div>
+<div id="configurations">
+<section id="section-6">
+      <h2 id="name-configurations">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-configurations" class="section-name selfRef">Configurations</a>
+      </h2>
+<p id="section-6-1">This section gives <span class="bcp14">RECOMMENDED</span> configurations for OQUAKE+, in order of preference.
+<a href="#test-vectors" class="auto internal xref">Appendix C</a> contains a test vector for the first configuration.
+An OQUAKE+ configuration extends the corresponding OQUAKE configuration
+with the KEM used to carry the confirmation challenge and the KSF used to
+derive v and pw_secret at registration. Since both the symmetric PAKE and the transformation use a KDF,
+they are distinguished by "PC-" and "PAKE-" prefixes: PC-KDF and
+PC-KSF belong to the PAKE-to-aPAKE transformation (<a href="#apake-transform" class="auto internal xref">Section 4</a>), and PAKE-KDF is the KDF of
+OQUAKE.
+All configurations use the
+same ML-KEM parameter set in OQUAKE and for password confirmation.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">Identifiers and DSTs follow the rules of <span>[<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>. The identifier of an augmented configuration names the password confirmation KEM after the BUA-sKEM, followed by the KSF and its parameters, e.g., <code>argon2id-m65536-t3-p4</code> for Argon2id with m = 65536 KiB, t = 3 passes, and p = 4 lanes, and by the KDF if it is not HKDF-SHA-256.
+The DST enters every KDF and KSF input, so it also binds the KSF and its parameters, without sending them.
+The OQUAKE+ DST applies throughout, including within OQUAKE.<a href="#section-6-2" class="pilcrow">¶</a></p>
+<div id="config-params">
+<section id="section-6.1">
+        <h3 id="name-common-parameters">
+<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-common-parameters" class="section-name selfRef">Common Parameters</a>
+        </h3>
+<p id="section-6.1-1">In addition to the common parameters of OQUAKE (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-7.2" class="relref">Section 7.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>), the <span class="bcp14">RECOMMENDED</span> parameters are (see <a href="#params" class="auto internal xref">Appendix A</a>):<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.1-2.1">
+            <p id="section-6.1-2.1.1">Nv = 32<a href="#section-6.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.1-2.2">
+            <p id="section-6.1-2.2.1">Nsec = 32<a href="#section-6.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="config-oquakeplus-mlbuaskem1024-mlkem1024">
+<section id="section-6.2">
+        <h3 id="name-oquake-with-ml-kem-1024">
+<a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-oquake-with-ml-kem-1024" class="section-name selfRef">OQUAKE+ with ML-KEM-1024</a>
+        </h3>
+<p id="section-6.2-1">This is the preferred configuration, since ML-KEM-1024 provides a larger security margin (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-A.2" class="relref">Appendix A.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>).<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2-2.1">
+            <p id="section-6.2-2.1.1">Identifier: <code>oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4</code><a href="#section-6.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.2">
+            <p id="section-6.2-2.2.1">BUA-sKEM: ML-BUA-sKEM-1024<a href="#section-6.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.3">
+            <p id="section-6.2-2.3.1">PAKE-KDF: HKDF-SHA-256<a href="#section-6.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.4">
+            <p id="section-6.2-2.4.1">KEM: ML-KEM-1024 <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, where Nseed = 64, Nct = 1568, and Npk = 1568.<a href="#section-6.2-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.5">
+            <p id="section-6.2-2.5.1">PC-KDF: HKDF-SHA-256<a href="#section-6.2-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.6">
+            <p id="section-6.2-2.6.1">PC-KSF: Argon2id(m = 65536, t = 3, p = 4)<a href="#section-6.2-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.7">
+            <p id="section-6.2-2.7.1">DST: bba4190ff7865bc8b32e32315b108833dcb6a104adacff28b83648310b718546<a href="#section-6.2-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="config-oquakeplus-mlbuaskem768-mlkem768">
+<section id="section-6.3">
+        <h3 id="name-oquake-with-ml-kem-768">
+<a href="#section-6.3" class="section-number selfRef">6.3. </a><a href="#name-oquake-with-ml-kem-768" class="section-name selfRef">OQUAKE+ with ML-KEM-768</a>
+        </h3>
+<p id="section-6.3-1">This configuration can be considered when the bandwidth cost would otherwise be too high.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.3-2.1">
+            <p id="section-6.3-2.1.1">Identifier: <code>oquakeplus-mlbuaskem768-mlkem768-argon2id-m65536-t3-p4</code><a href="#section-6.3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.2">
+            <p id="section-6.3-2.2.1">BUA-sKEM: ML-BUA-sKEM-768<a href="#section-6.3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.3">
+            <p id="section-6.3-2.3.1">PAKE-KDF: HKDF-SHA-256<a href="#section-6.3-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.4">
+            <p id="section-6.3-2.4.1">KEM: ML-KEM-768 <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, where Nseed = 64, Nct = 1088, and Npk = 1184.<a href="#section-6.3-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.5">
+            <p id="section-6.3-2.5.1">PC-KDF: HKDF-SHA-256<a href="#section-6.3-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.6">
+            <p id="section-6.3-2.6.1">PC-KSF: Argon2id(m = 65536, t = 3, p = 4)<a href="#section-6.3-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.3-2.7">
+            <p id="section-6.3-2.7.1">DST: 9f7009c63de2e20934ac4370c57f7aae3ab20be5cbc6bdc943f6a8bda37e9133<a href="#section-6.3-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="config-oquakeplus-mlbuaskem1024-mlkem1024-turboshake256">
+<section id="section-6.4">
+        <h3 id="name-oquake-with-ml-kem-1024-and">
+<a href="#section-6.4" class="section-number selfRef">6.4. </a><a href="#name-oquake-with-ml-kem-1024-and" class="section-name selfRef">OQUAKE+ with ML-KEM-1024 and KDF-TurboSHAKE256</a>
+        </h3>
+<p id="section-6.4-1">This configuration is the preferred configuration with KDF-TurboSHAKE256 in place of HKDF-SHA-256 for both KDFs.
+It suits implementations that prefer to use only SHA-3-based primitives,
+apart from the BLAKE2b used inside Argon2id.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.4-2.1">
+            <p id="section-6.4-2.1.1">Identifier: <code>oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4-turboshake256</code><a href="#section-6.4-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.2">
+            <p id="section-6.4-2.2.1">BUA-sKEM: ML-BUA-sKEM-1024<a href="#section-6.4-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.3">
+            <p id="section-6.4-2.3.1">PAKE-KDF: KDF-TurboSHAKE256<a href="#section-6.4-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.4">
+            <p id="section-6.4-2.4.1">KEM: ML-KEM-1024 <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, where Nseed = 64, Nct = 1568, and Npk = 1568.<a href="#section-6.4-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.5">
+            <p id="section-6.4-2.5.1">PC-KDF: KDF-TurboSHAKE256<a href="#section-6.4-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.6">
+            <p id="section-6.4-2.6.1">PC-KSF: Argon2id(m = 65536, t = 3, p = 4)<a href="#section-6.4-2.6.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.4-2.7">
+            <p id="section-6.4-2.7.1">DST: c4ffabd349016f51920637dde4b80284971855ecacc9ac74410bb20e25c91b01<a href="#section-6.4-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="new-configurations">
+<section id="section-6.5">
+        <h3 id="name-defining-new-configurations">
+<a href="#section-6.5" class="section-number selfRef">6.5. </a><a href="#name-defining-new-configurations" class="section-name selfRef">Defining New Configurations</a>
+        </h3>
+<p id="section-6.5-1">Other documents can define configurations of OQUAKE+, or of another symmetric PAKE to which the
+transformation is applied. The requirements in <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-7.6" class="relref">Section 7.6</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span> apply, along with the following:<a href="#section-6.5-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-6.5-2">
+<li id="section-6.5-2.1">
+            <p id="section-6.5-2.1.1">The parameters <span class="bcp14">MUST</span> correspond with the KEM. E.g., Nseed must have the correct length.<a href="#section-6.5-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-6.5-2.2">
+            <p id="section-6.5-2.2.1">The identifier <span class="bcp14">MUST</span> name the KSF and the KSF's
+parameters, so that configurations that differ in the parameters of the KSF have different identifiers.<a href="#section-6.5-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-6.5-2.3">
+            <p id="section-6.5-2.3.1">A configuration <span class="bcp14">MUST</span> meet the following minimums, which follow from the analysis in <a href="#params" class="auto internal xref">Appendix A</a>:<a href="#section-6.5-2.3.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.5-2.3.2.1">
+                <p id="section-6.5-2.3.2.1.1">The KEM achieves b &gt;= 128 against both classical and quantum attackers, which excludes ML-KEM-512.<a href="#section-6.5-2.3.2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-6.5-2.3.2.2">
+                <p id="section-6.5-2.3.2.2.1">Nv &gt;= 32 and Nsec &gt;= 32.<a href="#section-6.5-2.3.2.2.1" class="pilcrow">¶</a></p>
+</li>
+            </ul>
+</li>
+        </ol>
+</section>
+</div>
+</section>
+</div>
+<div id="implementation-considerations">
+<section id="section-7">
+      <h2 id="name-implementation-consideratio">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-implementation-consideratio" class="section-name selfRef">Implementation Considerations</a>
+      </h2>
+<p id="section-7-1">The implementation considerations for OQUAKE (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-8" class="relref">Section 8</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>) apply. In addition, OQUAKE+
+has the following explicit error:<a href="#section-7-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7-2.1">
+          <p id="section-7-2.1.1">AuthenticationError: Password confirmation fails at the client or server;
+<a href="#pwconf" class="auto internal xref">Section 4.2</a><a href="#section-7-2.1.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-7-3">In password confirmation, KEM.Encaps fails only
+if the registered public key pk is not a valid public key, which the server can check when it
+stores the verifier.<a href="#section-7-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="security-considerations">
+<section id="section-8">
+      <h2 id="name-security-considerations">
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+      </h2>
+<p id="section-8-1">The security considerations for OQUAKE (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-9" class="relref">Section 9</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>) also apply to OQUAKE+. This section discusses
+those that are specific to augmented PAKEs, i.e., to the transformation in <a href="#apake-transform" class="auto internal xref">Section 4</a>.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">OQUAKE+ does not provide hybrid security: its password hiding, like that of OQUAKE, relies on
+post-quantum assumptions alone. <span>[<a href="#CPACEOQUAKE" class="cite xref">CPACEOQUAKE</a>]</span> specifies an augmented PAKE with hybrid security.<a href="#section-8-2" class="pilcrow">¶</a></p>
+<div id="asymmetric-identities">
+<section id="section-8.1">
+        <h3 id="name-identities">
+<a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-identities" class="section-name selfRef">Identities</a>
+        </h3>
+<p id="section-8.1-1">In contrast to the symmetric PAKE setting, party identities in the asymmetric
+PAKE setting play a different role. The very nature of the asymmetric PAKE
+is that one server, with many different registered passwords, can authenticate
+many different clients. Consequently, when the protocol runs, the server
+needs some way to determine which password registration to use in the protocol.
+Beyond ensuring that the server is authenticating the correct client, the
+client's identity is what helps the server make this selection.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+<p id="section-8.1-2">However, the server identifier carries a similar burden. Indeed,
+the server identifier is used to distinguish distinct server instances
+from each other so, for example, a client cannot mistakenly authenticate
+with server A when communicating with server B. This is especially
+important if the client re-uses their identifier across server instances,
+since a password registration for server A would then be valid for server B
+if the server identity were not incorporated into the protocol.<a href="#section-8.1-2" class="pilcrow">¶</a></p>
+<p id="section-8.1-3">Based on this, client and server identities are <span class="bcp14">RECOMMENDED</span> for
+augmented PAKEs. Both
+client and server identities can be long-lived, e.g., a client identity
+could be an email address and a server identity could be a domain name.<a href="#section-8.1-3" class="pilcrow">¶</a></p>
+<p id="section-8.1-4">The identifiers input to GenVerifierMaterial identify the registration. Augmented PAKEs also use them as the U and S of each session, so that applications provide the same (U, S, aad) inputs to symmetric and augmented PAKEs. Information that binds an individual session, e.g., network addresses, can be bound through aad (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-9.4" class="relref">Section 9.4</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>).<a href="#section-8.1-4" class="pilcrow">¶</a></p>
+<p id="section-8.1-5">Practically, applications should be mindful of what happens when these
+identities change. Since they are both included in the password verifier
+(see <a href="#gen-verifiers" class="auto internal xref">Section 4.1.1</a>), changing either identifier will require the
+verifier to be re-computed and the client to be re-registered. For a single
+client, this change is minimal, but for a single server, which can have
+many registered clients, this change can be expensive. Applications therefore
+ought to consider the longevity and uniqueness of their party identifiers
+when instantiating these protocols.<a href="#section-8.1-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="export-key">
+<section id="section-8.2">
+        <h3 id="name-export-key">
+<a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-export-key" class="section-name selfRef">Export Key</a>
+        </h3>
+<p id="section-8.2-1">Augmented PAKEs give the client an export secret, from which it derives export keys
+with Export(label, context, L) (<a href="#gen-verifiers" class="auto internal xref">Section 4.1.1</a>), much like the export key of OPAQUE
+<span>[<a href="#OPAQUE" class="cite xref">OPAQUE</a>]</span>. Export keys allow the client to protect data under its password,
+e.g., to encrypt a backup that it stores at the server, without making that data subject to
+offline password guessing by anyone who does not hold the verifier. The export secret is fixed
+per registration: the client obtains it from GenVerifier at registration and from password
+confirmation in every subsequent session, and it changes only when the client registers again.<a href="#section-8.2-1" class="pilcrow">¶</a></p>
+<p id="section-8.2-2">Export gives each use its own key, separated by its label and context, so applications do not
+use one raw key for several purposes. Implementations <span class="bcp14">SHOULD</span> expose Export to applications
+rather than export_secret itself.<a href="#section-8.2-2" class="pilcrow">¶</a></p>
+<p id="section-8.2-3">The export secret is derived from pw_secret and reg_secret (<a href="#gen-verifiers" class="auto internal xref">Section 4.1.1</a>). It depends on
+pw_secret so that the server, which stores reg_secret, does not learn it: the server would have
+to recover pw_secret, which requires an offline guessing attack on the password through the
+KSF, as for a compromised verifier (<a href="#verifier-compromise" class="auto internal xref">Section 8.3</a>). It depends on reg_secret so that
+pw_secret alone, e.g., as cached by a client in place of PRS (<a href="#gen-verifiers" class="auto internal xref">Section 4.1.1</a>), does not
+reveal it, and so that a new registration with the same password and salt yields a new export
+key. A network attacker learns reg_secret only by decrypting password confirmation, which
+requires the session key SK, and therefore a successful online guess or a break of the
+symmetric PAKE, and it would then still need pw_secret. The export secret does not make the
+registration record larger, since the KEM key pair is derived from the same reg_secret.<a href="#section-8.2-3" class="pilcrow">¶</a></p>
+<p id="section-8.2-4">The client <span class="bcp14">MUST NOT</span> use the export secret, or any key exported from it, before it has verified
+client_confirm, which is when password confirmation derives it.<a href="#section-8.2-4" class="pilcrow">¶</a></p>
+<p id="section-8.2-5">[[OPEN ISSUE: Update the proof of the PAKE-to-aPAKE transformation to cover the export secret.]]<a href="#section-8.2-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="verifier-compromise">
+<section id="section-8.3">
+        <h3 id="name-verifier-compromise">
+<a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-verifier-compromise" class="section-name selfRef">Verifier Compromise</a>
+        </h3>
+<p id="section-8.3-1">An attacker that obtains a client's verifier (v, pk, reg_secret) can perform an offline password guessing attack against it, and it can impersonate the server to that client.
+This is inherent to augmented PAKEs.
+Such an attacker, however, cannot impersonate the client without first recovering the password, which requires pw_secret (or a decapsulation key for this pk).
+An attacker that knows v but not both pk and reg_secret can complete the symmetric PAKE, but it cannot pass password confirmation in either role:
+computing client_confirm requires encapsulating to the key pair that the client derives, which requires pk and reg_secret, and computing server_confirm requires pw_secret.
+Since an attacker that knows v can send the client ciphertexts of its choice, the KEM must be IND-CCA secure (<a href="#deps-kem" class="auto internal xref">Section 3.1</a>).<a href="#section-8.3-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="timing">
+<section id="section-8.4">
+        <h3 id="name-timing-attacks-on-password-">
+<a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-timing-attacks-on-password-" class="section-name selfRef">Timing Attacks on Password Confirmation</a>
+        </h3>
+<p id="section-8.4-1">The PAKE-to-aPAKE transformation (<a href="#apake-transform" class="auto internal xref">Section 4</a>) faces a timing issue similar to the one that OQUAKE addresses (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#section-9.5" class="relref">Section 9.5</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>).
+The client derives its KEM key pair from pw_secret, which is derived from the password, and for the ML-KEM-based KEMs in this document, both key derivation and decapsulation expand a matrix derived from the resulting KEM seed using variable-time rejection sampling.
+If the KEM seed depended only on public information and the password, then an attacker that measures this time could perform an offline password guessing attack.
+The PAKE-to-aPAKE transformation therefore derives the key pair from pw_secret and reg_secret, a secret random part of the verifier that the server sends to the client.
+To ensure that the attacker does not observe reg_secret, it is encrypted with a key derived from the symmetric PAKE's session key (<a href="#pwconf" class="auto internal xref">Section 4.2</a>).
+An attacker that does not hold the verifier does not know reg_secret and cannot relate the timing to a password guess.
+Note that an attacker that knows v can make the client use a reg_secret of its choice, but such an attacker can already perform an offline password guessing attack against v.<a href="#section-8.4-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="maturity-of-the-analysis">
+<section id="section-8.5">
+        <h3 id="name-maturity-of-the-analysis">
+<a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-maturity-of-the-analysis" class="section-name selfRef">Maturity of the Analysis</a>
+        </h3>
+<p id="section-8.5-1">[[EDITOR'S NOTE: remove in the final version of this document]]<a href="#section-8.5-1" class="pilcrow">¶</a></p>
+<p id="section-8.5-2">The asymmetric PAKE compilers <span>[<a href="#Gu24" class="cite xref">Gu24</a>]</span> <span>[<a href="#LLH24" class="cite xref">LLH24</a>]</span> that are closely related to the transformation in <a href="#apake-transform" class="auto internal xref">Section 4</a> were
+published in 2024, and the security analysis of the transformation <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> is similarly new.
+The analysis needs to be updated for the export secret (<a href="#export-key" class="auto internal xref">Section 8.2</a>) and for the password confirmation
+in this document (<a href="#params" class="auto internal xref">Appendix A</a>).<a href="#section-8.5-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="iana-considerations">
+<section id="section-9">
+      <h2 id="name-iana-considerations">
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-9-1">This document has no IANA actions.<a href="#section-9-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sec-combined-references">
+<section id="section-10">
+      <h2 id="name-references">
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-references" class="section-name selfRef">References</a>
+      </h2>
+<div id="sec-normative-references">
+<section id="section-10.1">
+        <h3 id="name-normative-references">
+<a href="#section-10.1" class="section-number selfRef">10.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+        </h3>
+<dl class="references">
+<dt id="ARGON2">[ARGON2]</dt>
+        <dd>
+<span class="refAuthor">Biryukov, A.</span>, <span class="refAuthor">Dinu, D.</span>, <span class="refAuthor">Khovratovich, D.</span>, and <span class="refAuthor">S. Josefsson</span>, <span class="refTitle">"Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications"</span>, <span class="seriesInfo">RFC 9106</span>, <span class="seriesInfo">DOI 10.17487/RFC9106</span>, <time datetime="2021-09" class="refDate">September 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9106">https://www.rfc-editor.org/rfc/rfc9106</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="FIPS203">[FIPS203]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology (NIST)</span>, <span class="refTitle">"Module-Lattice-Based Key-Encapsulation Mechanism Standard"</span>, <time datetime="2024-08" class="refDate">August 2024</time>, <span>&lt;<a href="https://csrc.nist.gov/pubs/fips/203/final">https://csrc.nist.gov/pubs/fips/203/final</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="OQUAKE">[OQUAKE]</dt>
+        <dd>
+<span class="refAuthor">Vos, J.</span>, <span class="refAuthor">Jarecki, S.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"OQUAKE: A Post-Quantum Password-Authenticated Key Exchange"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-vos-cfrg-oquake</span>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake/">https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2119">[RFC2119]</dt>
+        <dd>
+<span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8174">[RFC8174]</dt>
+      <dd>
+<span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="sec-informative-references">
+<section id="section-10.2">
+        <h3 id="name-informative-references">
+<a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+        </h3>
+<dl class="references">
+<dt id="CPACEOQUAKE">[CPACEOQUAKE]</dt>
+        <dd>
+<span class="refAuthor">Vos, J.</span>, <span class="refAuthor">Jarecki, S.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"CPaceOQUAKE and CPaceOQUAKE+: Hybrid Post-Quantum Password-Authenticated Key Exchange"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-vos-cfrg-cpaceoquake</span>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-vos-cfrg-cpaceoquake/">https://datatracker.ietf.org/doc/draft-vos-cfrg-cpaceoquake/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="Gu24">[Gu24]</dt>
+        <dd>
+<span class="refAuthor">Gu, Y.</span>, <span class="refTitle">"New Paradigms For Efficient Password Authentication Protocols"</span>, <span>n.d.</span>, <span>&lt;<a href="https://www.escholarship.org/uc/item/7qm0220s">https://www.escholarship.org/uc/item/7qm0220s</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="LLH24">[LLH24]</dt>
+        <dd>
+<span class="refAuthor">Lyu, Y.</span>, <span class="refAuthor">Liu, S.</span>, and <span class="refAuthor">S. Han</span>, <span class="refTitle">"Efficient Asymmetric PAKE Compiler from KEM and AE"</span>, <span>n.d.</span>, <span>&lt;<a href="https://eprint.iacr.org/2024/1400">https://eprint.iacr.org/2024/1400</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="OPAQUE">[OPAQUE]</dt>
+        <dd>
+<span class="refAuthor">Bourdrez, D.</span>, <span class="refAuthor">Krawczyk, H.</span>, <span class="refAuthor">Lewi, K.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"The OPAQUE Augmented PAKE Protocol"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-irtf-cfrg-opaque-18</span>, <time datetime="2024-11-21" class="refDate">21 November 2024</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-opaque-18">https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-opaque-18</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8446">[RFC8446]</dt>
+        <dd>
+<span class="refAuthor">Rescorla, E.</span>, <span class="refTitle">"The Transport Layer Security (TLS) Protocol Version 1.3"</span>, <span class="seriesInfo">RFC 8446</span>, <span class="seriesInfo">DOI 10.17487/RFC8446</span>, <time datetime="2018-08" class="refDate">August 2018</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8446">https://www.rfc-editor.org/rfc/rfc8446</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SPAKE2PLUS">[SPAKE2PLUS]</dt>
+        <dd>
+<span class="refAuthor">Taubert, T.</span> and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"SPAKE2+, an Augmented Password-Authenticated Key Exchange (PAKE) Protocol"</span>, <span class="seriesInfo">RFC 9383</span>, <span class="seriesInfo">DOI 10.17487/RFC9383</span>, <time datetime="2023-09" class="refDate">September 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9383">https://www.rfc-editor.org/rfc/rfc9383</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="VJWYMS25">[VJWYMS25]</dt>
+      <dd>
+<span class="refAuthor">Vos, J.</span>, <span class="refAuthor">Jarecki, S.</span>, <span class="refAuthor">Wood, C. A.</span>, <span class="refAuthor">Yun, C.</span>, <span class="refAuthor">Myers, S.</span>, and <span class="refAuthor">Y. Sierra</span>, <span class="refTitle">"A Hybrid Asymmetric Password-Authenticated Key Exchange in the Random Oracle Model"</span>, <span>n.d.</span>, <span>&lt;<a href="https://eprint.iacr.org/2025/1343">https://eprint.iacr.org/2025/1343</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+</section>
+</div>
+<div id="params">
+<section id="appendix-A">
+      <h2 id="name-deriving-parameters">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-deriving-parameters" class="section-name selfRef">Deriving parameters</a>
+      </h2>
+<p id="appendix-A-1">This appendix uses the method, conventions, and ML-KEM cost estimates of <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-A" class="relref">Appendix A</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>. In addition, the following values count the attacker's queries:<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-A-2.1">
+          <p id="appendix-A-2.1.1"><code>q_pb</code>: the number of KSF evaluations.<a href="#appendix-A-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-2.2">
+          <p id="appendix-A-2.2.1"><code>q_KDF</code>: the number of KDF queries.<a href="#appendix-A-2.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="appendix-A-3">In addition to the terms of the symmetric PAKE (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-A.2" class="relref">Appendix A.2</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>), Theorem 3 of
+<span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> bounds the PAKE-to-aPAKE transformation with the following terms.
+Together, these terms require Nv &gt;= 32, Nkc &gt;= 32, and Nx &gt;= 32 for the KDF.<a href="#appendix-A-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-A-4.1">
+          <p id="appendix-A-4.1.1">KEM security: the IND-CCA advantage of the KEM has a factor <code>q_ses</code>, which counts positions for a challenge instance, so we tighten this term. The KEM then needs b &gt;= 128. ML-KEM-768 and ML-KEM-1024 achieve this against both classical and quantum attackers. The IND-CCA advantage also covers decryption failures.<a href="#appendix-A-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.2">
+          <p id="appendix-A-4.2.1">Verifier collisions: <code>q_pb^2 / 2^(8 * Nv + 1)</code> requires Nv &gt;= 32. Collision finding does not get a quantum speed-up.<a href="#appendix-A-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.3">
+          <p id="appendix-A-4.3.1">KSF input collisions: collisions between the KSF inputs computed in GenVerifierMaterial occur with probability <code>q_KDF^2 / 2^(8 * Nx + 1)</code>, which requires Nx &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it because GenVerifierMaterial compresses PRS, U, and S with the KDF before the KSF. As for the verifier, collision finding does not get a quantum speed-up.<a href="#appendix-A-4.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.4">
+          <p id="appendix-A-4.4.1">Confirmation value collisions: collisions between confirmation values occur with probability <code>t^2 / 2^(8 * Nkc)</code>, which requires Nkc &gt;= 32. Theorem 3 of <span>[<a href="#VJWYMS25" class="cite xref">VJWYMS25</a>]</span> does not have this term, but we include it as for the tag h in OQUAKE.<a href="#appendix-A-4.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.5">
+          <p id="appendix-A-4.5.1">Guessing: guessing v or a confirmation value contributes <code>q_ses / 2^(8 * Nv - 2)</code> and <code>q_ses / 2^(8 * Nkc - 2)</code>, which require Nv &gt;= 16 and Nkc &gt;= 16 to achieve a security level of 128.<a href="#appendix-A-4.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.6">
+          <p id="appendix-A-4.6.1">Secret reg_secret: an attacker that does not hold the verifier would have to guess reg_secret to relate the timing of the client's key derivation to a password guess (<a href="#timing" class="auto internal xref">Section 8.4</a>). This is a search for a target value, so a 32-byte reg_secret achieves a security level of 128 against all attackers.<a href="#appendix-A-4.6.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="appendix-A-5">[[EDITOR'S NOTE: The proof of this bound needs to be updated for the password confirmation in this document, which derives client_confirm from the encapsulated key, and derives the KEM key pair from pw_secret and reg_secret.]]<a href="#appendix-A-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="encodings">
+<section id="appendix-B">
+      <h2 id="name-message-encodings">
+<a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-message-encodings" class="section-name selfRef">Message Encodings</a>
+      </h2>
+<p id="appendix-B-1">This appendix specifies the byte-level encoding of the messages that OQUAKE+ adds to OQUAKE. The rules in <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-B" class="relref">Appendix B</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span> on
+parsing messages, and on specifications that define their own framing, apply to these messages as well. The requirements
+on such specifications (<span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-C" class="relref">Appendix C</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>) hold for the fields <code>enc_c</code>, <code>client_confirm</code>, and <code>server_confirm</code> as they do for the fields of OQUAKE.<a href="#appendix-B-1" class="pilcrow">¶</a></p>
+<div id="pc-encoding">
+<section id="appendix-B.1">
+        <h3 id="name-password-confirmation-messa">
+<a href="#appendix-B.1" class="section-number selfRef">B.1. </a><a href="#name-password-confirmation-messa" class="section-name selfRef">Password Confirmation Message Encoding</a>
+        </h3>
+<p id="appendix-B.1-1">The password confirmation challenge <code>(enc_c, client_confirm)</code>, produced by
+PC.Challenge and consumed by PC.Respond (<a href="#pwconf" class="auto internal xref">Section 4.2</a>), is encoded as:<a href="#appendix-B.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="appendix-B.1-2">
+<pre>
+challenge = enc_c || client_confirm
+</pre><a href="#appendix-B.1-2" class="pilcrow">¶</a>
+</div>
+<p id="appendix-B.1-3">where <code>enc_c</code> has <code>Nct + 32</code> bytes (the KEM ciphertext length plus the length of reg_secret)
+and <code>client_confirm</code> has <code>Nkc</code> bytes. On receipt, <code>enc_c = challenge[0 : Nct + 32]</code> and
+<code>client_confirm = challenge[Nct + 32 :]</code>. The password confirmation response is the
+<code>server_confirm</code> value, a byte string of <code>Nkc</code> bytes.<a href="#appendix-B.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="oquake-message-encoding">
+<section id="appendix-B.2">
+        <h3 id="name-oquake-message-encoding">
+<a href="#appendix-B.2" class="section-number selfRef">B.2. </a><a href="#name-oquake-message-encoding" class="section-name selfRef">OQUAKE+ Message Encoding</a>
+        </h3>
+<p id="appendix-B.2-1">The OQUAKE+ initiator message is an OQUAKE initiator message.<a href="#appendix-B.2-1" class="pilcrow">¶</a></p>
+<p id="appendix-B.2-2">The OQUAKE+ responder message <code>(oquake_resp, challenge)</code>, produced by
+OQUAKE+.Respond and consumed by OQUAKE+.Finish (<a href="#oquakeplus" class="auto internal xref">Section 5</a>), is encoded
+as:<a href="#appendix-B.2-2" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="appendix-B.2-3">
+<pre>
+resp_msg = oquake_resp || challenge
+</pre><a href="#appendix-B.2-3" class="pilcrow">¶</a>
+</div>
+<p id="appendix-B.2-4">where <code>oquake_resp</code> is an OQUAKE responder message of <code>BUA-sKEM.Nct + Nkc</code> bytes
+and <code>challenge</code> is a password confirmation challenge. On receipt,
+<code>oquake_resp = resp_msg[0 : BUA-sKEM.Nct + Nkc]</code> and
+<code>challenge = resp_msg[BUA-sKEM.Nct + Nkc :]</code>.<a href="#appendix-B.2-4" class="pilcrow">¶</a></p>
+<p id="appendix-B.2-5">The OQUAKE+ response message is a password confirmation response.<a href="#appendix-B.2-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="registration-message-encoding">
+<section id="appendix-B.3">
+        <h3 id="name-registration-message-encodi">
+<a href="#appendix-B.3" class="section-number selfRef">B.3. </a><a href="#name-registration-message-encodi" class="section-name selfRef">Registration Message Encoding</a>
+        </h3>
+<p id="appendix-B.3-1">The registration message described in <a href="#apake-transform" class="auto internal xref">Section 4</a>, carrying the client's salt,
+verifier (v, pk, reg_secret), and identifiers, is encoded as:<a href="#appendix-B.3-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="appendix-B.3-2">
+<pre>
+reg_msg = salt || v || pk || reg_secret ||
+          lv_encode(U) || lv_encode(S)
+</pre><a href="#appendix-B.3-2" class="pilcrow">¶</a>
+</div>
+<p id="appendix-B.3-3">where <code>salt</code> has 32 bytes, <code>v</code> has <code>Nv</code> bytes, <code>pk</code> has <code>KEM.Npk</code> bytes, and <code>reg_secret</code>
+has 32 bytes. On receipt, the fields are recovered as <code>salt = reg_msg[0 : 32]</code>,
+<code>v = reg_msg[32 : 32 + Nv]</code>,
+<code>pk = reg_msg[32 + Nv : 32 + Nv + KEM.Npk]</code>,
+<code>reg_secret = reg_msg[32 + Nv + KEM.Npk : 64 + Nv + KEM.Npk]</code>, and the identifiers by
+successive <code>lv_decode</code> calls over the remainder.<a href="#appendix-B.3-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="test-vectors">
+<section id="appendix-C">
+      <h2 id="name-test-vectors">
+<a href="#appendix-C" class="section-number selfRef">Appendix C. </a><a href="#name-test-vectors" class="section-name selfRef">Test Vectors</a>
+      </h2>
+<p id="appendix-C-1">This section contains a test vector for the first configuration in <a href="#configurations" class="auto internal xref">Section 6</a>.
+In addition to the labels defined in <span><a href="https://datatracker.ietf.org/doc/html/draft-vos-cfrg-oquake#appendix-D" class="relref">Appendix D</a> of [<a href="#OQUAKE" class="cite xref">OQUAKE</a>]</span>, it uses the following labels for randomness:<a href="#appendix-C-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-C-2.1">
+          <p id="appendix-C-2.1.1">reg_secret: the value sampled in GenVerifier<a href="#appendix-C-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-C-2.2">
+          <p id="appendix-C-2.2.1">kem_encaps_m: the randomness m of KEM.Encaps in PC.Challenge<a href="#appendix-C-2.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="appendix-C-3">It uses the following labels for intermediate values:<a href="#appendix-C-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-C-4.1">
+          <p id="appendix-C-4.1.1">ksf_input, v, pw_secret, and pk: the values in GenVerifierMaterial and GenVerifier<a href="#appendix-C-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-C-4.2">
+          <p id="appendix-C-4.2.1">pc_k: the KEM shared secret in password confirmation<a href="#appendix-C-4.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="appendix-C-5">It also lists the export secret export_secret, and the 32-byte output, listed as export, of Export with the inputs export_label and export_context.
+The message reg_msg is the registration message (<a href="#registration-message-encoding" class="auto internal xref">Appendix B.3</a>).<a href="#appendix-C-5" class="pilcrow">¶</a></p>
+<p id="appendix-C-6">This test vector uses the configuration <code>oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4</code>.<a href="#appendix-C-6" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="appendix-C-7">
+<pre>
+# Inputs
+PRS: 70617373776f7264
+salt:
+6c028b8b7bdd75fe0aa1b4c7a5c9e03802808cbfd43b95dadfd1658060a0fc22
+U: 636c69656e74
+S: 736572766572
+aad: 616164
+public_context: 0006636c69656e7400067365727665720000
+export_label: 6578706f7274206c6162656c
+export_context: 6578706f727420636f6e74657874
+
+# Randomness
+reg_secret:
+fc5c6eb9a1bd74d70531858467329f05ce3081bb536b54216ce2123b52cfcb44
+keygen_seed:
+4e1bfe2d3831d2d5d73e10769e758d1ee147763e0c3d4538ecdbf95f8149624c
+43a75e564a38e08ad464dd61eccc9bd8af7558c8638666c6bdd41d6f1f0da320
+kemeleon_m:
+4672013058446550119529239705181790389596
+5055168649806459081513602070468617375654
+3509785964109684085466778456230976611328
+5799619544937018813119101706066485391594
+oquake_r:
+d49db86692c71beb16bc8ea62b8580155c78a195cf82612c6a61307374caac1b
+caae5d8bab4d6e0d0393ab071873fc43925cc7cfd68a60748d4df1290cb9dfc4
+encaps_m:
+011d3ad7d4c363dff8477d269049c8f639716d142e74931f89d2e8bd49056fc7
+kem_encaps_m:
+5ac68e184a06288cdba5f5c69444ff0e3494e40057b54b7d43458209dd256336
+
+# Intermediate values
+ksf_input:
+c0ddf02621c256d0bdd22eb81fc2990cdc194da6756ef9ee35a028eae8c118de
+v: 4654af772340db0ee1d4ee01999d5f060dfec9c538b747d002c83a12db7e80f0
+pw_secret:
+90a51be230fcb034a8b4293806d0f2c7420764684cf70f4b979103fb8cd16ac8
+pk:
+e84006bb693564062d827a851fc62378e42cff0482293a1223c00cc5cc4c2c44
+19bae96e1466b2e3413519dc2c1edc9dd90537fb8ac6e449aaeeb65d7841828d
+22ba5ba2a4a8a23e36d5c586628105a28d99cb5f04f23bace04fdee73ecd119a
+197936bd963d6e889309743d4c703efb62b8d4c91c8a29a76d805d90aa7ed805
+7ebb8c2ce9666b6b4372b359c39c269e5f8752e9c59b9fe12bbe601ae099800f
+f24e705cbdae16cd27603ddd49000190a01cdcc94d60bcbf824e2553230e6085
+16439c3bf4a671127e44a84f32bb04428644c925902f70baa7631187d4662f39
+95df4b5641d4c028893346888caa381336fa4de540b099bc7efa13bbd6ab8275
+dcc1609c7c7d058c2c62a89ee7053ac4c57004164169aedf4899462a29145b56
+ae03878b8c2e62abb9489717746577370877f573011a4479abd68d1152c2ee1c
+149b4129ba7492d6dc99c3e26214b0978763660ae508bcd2a06d0c9d47da9447
+a29db09a904b34a52b2b6394b415e4375dcc562ffc53b94bd426e5b44ad6f786
+56903b11d281d4914edd57c7a198491d309b8897137a1a65f1f97f6de80803fb
+a5c58aa099b22a93e92a34321a86fa033ae65776f4bbc5125e22076e71d60790
+426c4907ac71b0102f084631514d350108c35b626b8987e5608cc438aa18978a
+1590a612f8cc369c09fa961f68e6692999c639c54233359e8b58af11f4b5b8f0
+4a4f983b4aeba19fc32eaf0763fc6c989c81614b97a7f7d51442282e6b529aea
+83ce7b7c051f476e1ef16ce150832466be7b68793101badaa61e57ecb7c9964a
+86a26e821b350a8193db283e3507af0de47181c81df43c75a29517075762fd9c
+ad53d76ef4f84af9d1a6575975f46976d18c061cca268bd43c6af59f91f4b8fd
+7c2cadb80b6a64cd4018591a90784b258591a44339672e7a5c41f3020f617c98
+582091b811717ad48828a9459590b7a29ba7ba41ac5ae21d377457ff4a3f1de6
+160acb8eceaa02d4141c55d57c3aba8ec9550eebbbba61f53895a1b276bc3a25
+8ac603c364f2719ee5f3b3ab94176f6ac516595217e2761f43437830a37c9039
+d4a70603f0a03fd6776f85139147afe048a60a852f21a12f78d54fbbfb89877b
+6f170613e7d6983f708ddb9a2ee0c4997335265828127a029d259bccaa900a31
+4c697f6798ada59daa14b0e8fa99e2e00f40294460c9cc08868f700abf4bd7a2
+0bb09a6545572a195eb6a368de75cad1eca6f38492b9b9a0a602774e241e3811
+1a8d702197578567e42a475311aa07b38aa6cd4adc301cb14c60d2bfbc7a78a7
+90cba8b8956ae19b4721bd8bb141f04566c417794548a8ce6975cf777de7100c
+4cd013e271a984c15d72512a8c03d0bf5a8ccf1b311d2918a08a8a5f6b24cc6b
+6ed3421dfaa4c92ea217c8098a81f323a6803e0dc87d1e4bc92dc22ec363826c
+b9252c352c3d734decd8a98378b4e2c5b60b57c64a26a358f96f2f0631fda2c3
+03d90b14c10278d49096cc300823855469c514e88a52ab998e140daa653c3140
+042c824a21eb1464975105f96d4224ba514764cc048f724c67d6a75715479f68
+6b529233b9bccb1a8094a4e3a65c8de919cf798c0f032bb73bc966173afefa2e
+f0c467a0e3800c89116459ad3a7941bc2614a79c0cfe966b97648c325981eb7a
+1a2d404d2f103c1f92c379a3235c36724d884d44539fe4a05666db57f9c4135c
+ac854f967edf2432d9e023e266601706781f6a2bc0b90e2aa2b643fac21b723a
+f8cb37cf5b2a226024b51219f4956f65513b93418f42c4c5461b97e1da4deffc
+67e245a8388981be7901cf92309999bb5f20208644b6844ba440e62e2204751b
+6472018347d10a8cc4e01b6023a75310142a562b1e94cc34e178a9932bf52970
+81d4b098a89b9e074b6ddb310b7746f6b21db8450c9b19c4f63bacaae1c696eb
+390a384d32e19e13529eacd7b1b5914082ca5df343affc89b3ee468575da2a48
+aa2d9af81327a99f1d2cc61ba261a8f17a857245808a46491569f7aa6a6c3ca1
+3dd1b4b660b38b0418da2870acc1544791a0dff362a63c96033244df212af9d1
+b3d6dbba64c85e4c55a9332c4c3249472a16a2118086ddd05840150c2bb9bfdd
+0865fdc908e1ec83fcf5bb450a8fd9b552b67424304428fa0802d3fb3c1eb645
+2fb1643d137fa5a3f9bc959f87021bc4c068a85434c60f391e4f0d3485810c95
+oquake_upk:
+9f85a6d54da2b29bc440f2e8df0ea38b87673f2ab77775c64666a1e752f5ed72
+c25748e630aa1b1372530ae725b30a4a4f8cc9acc0552d2a872a94277b7fdf40
+68c5a2238abf1cea6f5d7dc7c470abbc586a2a65a9de6a6e11272721984d6571
+ea943e59762d748b331a6b4b521d03acf902a0cd3e01f044be53875810e5f12e
+ff50c61970820feab86593f4b17749123b442a67cbda9a125796b6c781dc2981
+9dfe1f30023eb7f9520571605e9f81eefa7eeda12e61e44b0ee6c4b462d2479f
+d380917a002c81656cd9688e04b01455587c3536087db877fd78e651781dae36
+521376965ea3b460d32fdce6939feca03dbb8035ba5424e1cc1f8331019559e0
+d2149c255940a00e7863228dbd8fea7aa8056093eff7b873e9a82f82d776b73a
+8c51c4a1a8a040083e6311dfde870cf437d0a51a684f6e69aaed15aa1685322e
+95bf989420a5e78985aa86ae51ee832c1f00bb9e4a796fd05efe756b34d91137
+c307c13148134daa88291e6f8e00fb2d6a4e8aad2de22c87afc6dd3ba015954e
+1ea1aaffd350934c41a83e20de26fa8b7a27e13b5b6260981b3a4af5a1d337e3
+5dd235f9c847d137cd6a4339b60fdb565927a2c1bfa1f383f38752cd2b3dfce8
+b60746004cfa18f7b52afa8368c49421aa877f088e12623caeb7acc5d2182a0a
+3dc9a47c958d368947a64e121b73611acddbe3e3022665baa4f9ccba362311f5
+f9bf4a20cf217b1aa2959cb9e9934e3b963f5ce0592cb6b3d85a6052247dccfa
+4e0150d862a3c69e7101cdc4a845e97212b8490a8940caccf11c18cbd255b056
+89431bdb5a8334af3176d61d8ef3ffae8279bd340af873de8434db3e5e40f756
+8aa534757f8f2cfc2fb7127044d56e93811392895b28431aa6e07f645bc97c6b
+bcb2ecb2e935b4b96798af18d1472b2b7ea718a6c9766217b96f2665ca888a82
+042ddaa60d550e89ef249da9173bf408fc8559211bc23c12ef1d53b2886a54be
+bb8ed8332f2dd8c4cea6009187168bd386d673c8a5a92c8fcfc12be74b4f82af
+a5e622564748fdcf949306b52c40edf570455cb5d10fc9cebef7c4f93959e06c
+37767cd18943ae3068b815b0659f1c579c05fee71b6ed763fc31787ab9c0378d
+0254bdb1c05e2c5556c5ba1bd16ab3a4ea1878fa6f61275d18db35c1e2da2bc8
+025d71e711f6a83bd5c3f272abd487815bb26aeeb811a5771442be7794365eb9
+8ad2c83555f4cbe84026fd40d8adfedbaf310a118b717954b8a3bfb5c98ff5cd
+12102be4efc230ccdea8b1e35ebc42433b3243d1298f24d9010b638db8ac38df
+96350387e58a2dfbdf21f7000f0b400fb2bc984bd1433833f016a0056d5bd855
+2013ce8a7c7db83437abb384c00b624a90cbb3585c24bc698fce85d533083b83
+7bbe37327164bf2eb3a3bf473939c788027cdda63ffd84f1a12525349952b3ea
+954cef805a7683343a3b66bd909c82e2207c6772c172e8fde2dc5562fe04bfbe
+f864901a01839ed6a34948c6843a14525b28247750ae048ec454f228a8cc6487
+0bc7960a44cbe5fe84ec215db6f275df1add673b12213772f55c3213dc20175c
+00cf513dd2333953d7d6c5209b0244fd7134c3581e07ac27c784c7df3b3e1fd4
+4bd93283ae85ce96a2355ca7e35b6980582b3fab6ef0ee41a8d82c96d6975199
+b25808636f75cae80e588cd694498e3d7911ba5fbe8ad143a592934d03eb72c4
+aca175d92de99a1d80fce79c06fbb662a41cbe05c46665905495f4433ee69cf6
+4e3d96ebf37eb130bd17bab3a9b8eafacea59a3185a969b565a0a5e650955216
+afd74c9e602454e5aa312fbb604e9ce5dc02c61df11b8160dacef28d93552977
+210e851c8876dc079277ba5ea48e4202866e7cf107144c504c3703f4e4caec99
+cce2c6e6ed0f265b4bbe7e39393a5da5cf64cc20b26783634e2e17e5d1e23ca2
+0a061ad1e33fb449499ab8e5a06e98539dd56e149d9baa843f05b1dc92c02a3a
+eb1e75005fe5e4663be2159a74fae6b5b5997954c86e27a4f9a410af389a475f
+41d8c2779c8cfa9a7b2056f5aef35bc30ecb7011b12615b23e62efac9be07ad5
+b0cbd5b0373c428a20ed08f52e820b037b86a4fcc01e2befac6c841437e7f74f
+934319ce02461c93a55373eabde55b4307ec7e737e5bb2024144c3f553926a83
+152c6f757e4543e507f920d6337c1306c03edfe698ee12ba0df3deb685fa1e75
+c3f971887b27d2d7f4ee1e5112507c618f5e4e982a4dad791047002e
+oquake_k:
+9d0d02b549278ac80ee1f88bbc28b5adf5c9cf50ebb05542baada06647c46e5a
+oquake_key:
+b0afbb1d3b2d71722757ee155bc04352e1914429ed2a4a6137c32999f6f2d97c
+oquake_th:
+47b0d44c4f614119a662e7998eb4240d440b663ab6828869167de24afc4bfed8
+pc_k:
+23b2fe7e89cd046e4fa2fe5882beac2a0be52d9fc1627dd1cc5263f9b35028ed
+
+# Messages
+reg_msg:
+6c028b8b7bdd75fe0aa1b4c7a5c9e03802808cbfd43b95dadfd1658060a0fc22
+4654af772340db0ee1d4ee01999d5f060dfec9c538b747d002c83a12db7e80f0
+e84006bb693564062d827a851fc62378e42cff0482293a1223c00cc5cc4c2c44
+19bae96e1466b2e3413519dc2c1edc9dd90537fb8ac6e449aaeeb65d7841828d
+22ba5ba2a4a8a23e36d5c586628105a28d99cb5f04f23bace04fdee73ecd119a
+197936bd963d6e889309743d4c703efb62b8d4c91c8a29a76d805d90aa7ed805
+7ebb8c2ce9666b6b4372b359c39c269e5f8752e9c59b9fe12bbe601ae099800f
+f24e705cbdae16cd27603ddd49000190a01cdcc94d60bcbf824e2553230e6085
+16439c3bf4a671127e44a84f32bb04428644c925902f70baa7631187d4662f39
+95df4b5641d4c028893346888caa381336fa4de540b099bc7efa13bbd6ab8275
+dcc1609c7c7d058c2c62a89ee7053ac4c57004164169aedf4899462a29145b56
+ae03878b8c2e62abb9489717746577370877f573011a4479abd68d1152c2ee1c
+149b4129ba7492d6dc99c3e26214b0978763660ae508bcd2a06d0c9d47da9447
+a29db09a904b34a52b2b6394b415e4375dcc562ffc53b94bd426e5b44ad6f786
+56903b11d281d4914edd57c7a198491d309b8897137a1a65f1f97f6de80803fb
+a5c58aa099b22a93e92a34321a86fa033ae65776f4bbc5125e22076e71d60790
+426c4907ac71b0102f084631514d350108c35b626b8987e5608cc438aa18978a
+1590a612f8cc369c09fa961f68e6692999c639c54233359e8b58af11f4b5b8f0
+4a4f983b4aeba19fc32eaf0763fc6c989c81614b97a7f7d51442282e6b529aea
+83ce7b7c051f476e1ef16ce150832466be7b68793101badaa61e57ecb7c9964a
+86a26e821b350a8193db283e3507af0de47181c81df43c75a29517075762fd9c
+ad53d76ef4f84af9d1a6575975f46976d18c061cca268bd43c6af59f91f4b8fd
+7c2cadb80b6a64cd4018591a90784b258591a44339672e7a5c41f3020f617c98
+582091b811717ad48828a9459590b7a29ba7ba41ac5ae21d377457ff4a3f1de6
+160acb8eceaa02d4141c55d57c3aba8ec9550eebbbba61f53895a1b276bc3a25
+8ac603c364f2719ee5f3b3ab94176f6ac516595217e2761f43437830a37c9039
+d4a70603f0a03fd6776f85139147afe048a60a852f21a12f78d54fbbfb89877b
+6f170613e7d6983f708ddb9a2ee0c4997335265828127a029d259bccaa900a31
+4c697f6798ada59daa14b0e8fa99e2e00f40294460c9cc08868f700abf4bd7a2
+0bb09a6545572a195eb6a368de75cad1eca6f38492b9b9a0a602774e241e3811
+1a8d702197578567e42a475311aa07b38aa6cd4adc301cb14c60d2bfbc7a78a7
+90cba8b8956ae19b4721bd8bb141f04566c417794548a8ce6975cf777de7100c
+4cd013e271a984c15d72512a8c03d0bf5a8ccf1b311d2918a08a8a5f6b24cc6b
+6ed3421dfaa4c92ea217c8098a81f323a6803e0dc87d1e4bc92dc22ec363826c
+b9252c352c3d734decd8a98378b4e2c5b60b57c64a26a358f96f2f0631fda2c3
+03d90b14c10278d49096cc300823855469c514e88a52ab998e140daa653c3140
+042c824a21eb1464975105f96d4224ba514764cc048f724c67d6a75715479f68
+6b529233b9bccb1a8094a4e3a65c8de919cf798c0f032bb73bc966173afefa2e
+f0c467a0e3800c89116459ad3a7941bc2614a79c0cfe966b97648c325981eb7a
+1a2d404d2f103c1f92c379a3235c36724d884d44539fe4a05666db57f9c4135c
+ac854f967edf2432d9e023e266601706781f6a2bc0b90e2aa2b643fac21b723a
+f8cb37cf5b2a226024b51219f4956f65513b93418f42c4c5461b97e1da4deffc
+67e245a8388981be7901cf92309999bb5f20208644b6844ba440e62e2204751b
+6472018347d10a8cc4e01b6023a75310142a562b1e94cc34e178a9932bf52970
+81d4b098a89b9e074b6ddb310b7746f6b21db8450c9b19c4f63bacaae1c696eb
+390a384d32e19e13529eacd7b1b5914082ca5df343affc89b3ee468575da2a48
+aa2d9af81327a99f1d2cc61ba261a8f17a857245808a46491569f7aa6a6c3ca1
+3dd1b4b660b38b0418da2870acc1544791a0dff362a63c96033244df212af9d1
+b3d6dbba64c85e4c55a9332c4c3249472a16a2118086ddd05840150c2bb9bfdd
+0865fdc908e1ec83fcf5bb450a8fd9b552b67424304428fa0802d3fb3c1eb645
+2fb1643d137fa5a3f9bc959f87021bc4c068a85434c60f391e4f0d3485810c95
+fc5c6eb9a1bd74d70531858467329f05ce3081bb536b54216ce2123b52cfcb44
+0006636c69656e740006736572766572
+msg1:
+6f81fd2dd1c430312d4cbef5aa5df017686f74a25a7ce8b21b5af9e898164f0c
+285565b76164a6e3d2f9d1fae39f71dfc3a7f0c526fc4c8605a5b9d898d44fa1
+c77a67b13be54b79fabf1f35557d867724d5849771dcb26877f11ba228cfdc9b
+296028ba8bbf337300b807e1de9638465c31fbd12f7520948a9035d6d7a455ab
+ae67de61ce124ad4649c95a322ce93d5804034cfcea77864a54ed3b497ec51ef
+bd86fa0deabcefad4ad3f1fc322105b81ca6b5bb0755530c5f80c7c4f5cdb8fa
+414f303b2e704f7ed5de2622be569aaa11e4b2401a4764034657ff7564d1d896
+5bef3e35180f43713a1c26465d099904098f8d2a7fd755ffd9b747244740e3cc
+a24cf174c54ecd18713023351fc15968fdb2d6e2accf566e46c617acdd7b1d98
+ccb38898a3d40688341251cf2a461f9d30d2270a684d65e520297b4d5f744343
+63a132633c575dd7f87bfdc42c1dc34481172c66378a9e3aadd7ad86e148d47b
+aa974fe16b29dbd52ebc1246adbd472b9e70ec0ecaf091482a4ebd50f15c0b1a
+59cb140af37cdeaf64170a0a35742deecaa2bf8440deaa65ae59e885fcce3ee6
+9a3090e31743d1fbb9bd357929819ca923f3384f14122ed34ca636a4af8f8102
+bc6742bdf680be9494ad2a08702b5447231f1c148e8cf8533f41b089f0eecf0b
+57dd2f2bc605ab5e7ee8febbff42ac92d6fb09662c22b07460d0f443f14eca5d
+053969937e4584e0d6b82e3321f427c98eb69d9920bc04f1193ba4805dec9caa
+ba3a2875d3a0f372494cd894a66791e113a266a5701d176860507f2fd3578eb5
+936b1ebddfc1a51d4de1b1be4dc58190caa0a136bae34dfc66cd56da81352f5d
+b84d3d83f2fbd91c4781348fdaeec0b988b710391e5f60f33a0c2418cf05a55c
+394d2af8fe6c8eea85f11af73475fa9b64d26a0a476f88a40264302612421973
+2ed51861ce6fe4b80c2d4ec7f47462314d1e0fd1ffe646a9216b9f2a2d0ffe08
+47196e2be180702bd4a8803c5f881179214921b8ec1df72fd6978ff845d7133e
+d67e24af4d6c8f3a06e4ffacfd3a2faccc1037bc676e95f9577142aef479428c
+2a2b5d30023738ad8f6a0fd97621d407e3cca3ab45b96d13c64b414c8f0044ae
+6a480e0c13801b82af9a0d21bbc5da1f067432e97b7acfbc84884464f30be1b6
+47718fe5847a82e037ae82eb12590a82e80117c9f996e3712ca986d87a8cbf5e
+9054529c6f395840b867b7103546e53a72dafef17f2f2670e8cf1bc96949a405
+b67111bfdb7ab76f257dca0e0e65a9f33da9459ade8b630d021e835d9914bb93
+c2fd44b571efec8884119f80eac231a5fee2b7af1c56a9a35bf25ecb2d67f564
+d31cb0e2efbd9743206fb8d2734eafc9de5eee6bdc43f9ca8a50fb217c26c23f
+38179080b66cebdf384edf343454dfbb9aceeed35fdc0d01507e0b8732d57ccc
+56110f608f3a3329e1162c5c16ed415b86ad7172ffb78ec244ec7f70f0e5f7c4
+d89af8b5d7fa19acb476d1f82e638b93ae78170296c95e94e452bac33648a640
+f307e516ac3d149c994519dc390ab493733fa0bdce1703f14e06cc39f449b0e2
+5d2725cb4ce4934699e2d754f0ac92ecb2ee98ccb458534f5f7bcd59ddcccc34
+14b82cef98151e31946d1f90f9eeb38d52778d40efdbdd1ba2d5fa3d28bd94c0
+f348718ce27d7e3a450250cc23c94913a969939643342839f6750b52685b1f1b
+108650cfb27df6c56edb53934a103ce2f2f298c936f1d6664eb8b614e8296a08
+1c2ff45d4888c33dbc309c6a342e3e8744cef998c7e83b871f8b9fae8614ec95
+4bbb214d6de08dbb9afb2db7a40d6b556adf442d92a1b96f31597486fdb0b7d6
+2c7a7736099929edfb70c42e1e14cd53f3d9bf7810f061c386f448d55161902a
+48dab32243f2f27391e7ac07d83614ac2eaeed6158ae2189822b03b834080daf
+b328ff92e95c5f681add8af61b4ee0dfe4328a2a892e4286c8b056183c45389a
+d55b3c8cccffe56d48004b53fff914c4df29ade2280397cb462fa6aa4a1df015
+6ac504f6f70069d297687de67becab1a57573af900e7d1112c0184d86be321c3
+2553fa52da2eea26e756e9cb5db35e26893b68dea8fb1b1f434d87eecb116b61
+c02cb4535cb6b73b112a15c13a35766c59a7a2af66a9c6a057c6a6f809c29103
+ff78d002e8650372ed53406cdb2171dfdc95ef3f1d50e03d97322a079a8f6f5d
+aedf651da72eddbee321df0c16490196dc319036859ee19e56ef282752cada8c
+1b3304ffc9fb0645c913f8fddb460837997e62f67d8993a5b877f15485fa1e75
+c3f971887b27d2d7f4ee1e5112507c618f5e4e982a4dad791047002e
+msg2:
+66edf8aa96c57128d7c99a5e6de1c93f519ad92e57dc09812066ab230bc79fbe
+822c742c96fba2e3c304a02f5583f58bc0a8caa3d58b1ebb93fff14f006ca81b
+6786dd7911449f5cd2406ae65884e812ba2ef08f6a348b3c14733fda10c747c6
+6dd088519735ef6b36166469cfb6c708486b42b31c23a726026decf1f52dab00
+2c94e453d0668e2a968bcdc42b4d1f8b3c9e0d45d53474d0e4f3fb118fb68e6c
+21eac273e08af0c0c821d221c52b3145c1b896e5da14566e22584748fd777c0c
+0ba841912877ad842cb399b386b03981c8967ea807bf229e9fd74aa70f4223bc
+da23fee1a7962fb17031165b79f3ca6581232f1256242ce92734f5ea199447e6
+ce4fc72a28a5f4af27b898bc5f18c8376d36abf2b4f21d4b37aadbd0408472c6
+267fec3237bf02a64beedfb59d270bbfbd4f28d9f78b48cd1198048a5c690a7f
+7f906d5ee8f48617b42b8069512dcc3d9ec3fb4e37fc816c228af278690ab490
+9d170b1ec1ce3b0759d47f115d733a0c88dd33906d55f04b3fd1d110758ca27d
+d83fad72085f65c90c147b26ce057c3f59b279f46a86d8bff9f5e8407da87a0a
+832d78111b7de3f337e755e05d4ab85c23bfaf08a9b2fa32ace4675eb8300238
+6f3dbb695db0f59e5b08fa9a772ba25c1b9ccb7903acc73554ea784f5f4902e3
+019bcb0f8098e30d620dba77851c0af298b5e33b1c4f125ce4d6bd281b54cdf3
+8ebc4a546663cb3cad298c40fa50a7db18f06e59a1546a4337913655457c9a8f
+358c7531447fc1c6c1f40a43fb5d65fb18ecd191dd270ba0b3842ede430370b4
+90c4de0b83119547679e93c611656a9336442bcf541a1cb971a0f164425d5c18
+583e1d1f8935edc20204178e0a5a13f1aaf76f2d217240df579f3d4e63ae3455
+d02ba1c78fb229776062a005ce52c4c3a010bd4dc1e70c879189a229fce926f3
+b3f3cccc7a4854aa210b6377c1d07bd30b2163ef69ba37fa975c7d20ecd9a17f
+acd30a379afcb95484d4fed4d96e3e9f09a320e0d66726c96a473861fabe41c7
+a84b559cfab4a6954bce400ac70f209cbe14abf9630a53470aa35f12b062f860
+d01b517169c5c643f7f624251df4888534d174144a0e497d164a2d6adb05d03f
+61f93c4cb26dcc9fb95fbb66d29ca84b280020afe9d9a313fdabdad847b6477d
+f188049dfcc09919c832317bdec331ed11b157373df14a4ab8409615ffc488fd
+4fcc00c8a342a2cc44cf3137efd9145af8559302930e84c9019939bd4fb0b972
+adb622fdfe8b912de49324909e47b6ca445c18641aa477bc616526cc616ecf05
+79c09053436a00774f35285fe92f5434a827a3638691fb07af6bca1260e98599
+0e36277c37978a8a346373564a0a90273c9f34a46d4351c6f88edd8437cdb665
+304f769b57ff76858d0818089df304ab5d835467c3af8905e33eeaeee540809c
+bf91c48b67f7a174bf36f1d4bf7a42b9bf9e614b463985168c10e83e96984ff7
+724c50bd5f05a12898e5759661fbf0c85ec5684516964dd3f7fb427a621b6950
+2c87cfffbeb2b22cd0689f33739929637cfd20d0bbf638366dd7062012555df0
+ccf2ac4f421c2e1d7e52cbbec7e26865e3d075e7f727ba7f46ec4ec806bc2daa
+43099918dc6221060e83f921645f0fe106f89c3780ce2af14d403665b951a0da
+24efdae33b2e89d04065e8c0c0e16f3dd1bfe7b47d943a0d5b9353dd625f25c9
+82d921cc3d27d3814f6b2c9aef43c9904ad9b968fa9848074254f08839e29509
+e205c822528dcd7b0c44578e0bfcbf99a30a808d88ba0dd3c2d8a76d4d2d067b
+a00a320f173323cf490b295480ee0691bd412ff07c58a2015e537b7c9a453c4e
+26ce702223858a8fc56ae9cd9a784566e0a589cf88f276cefd8394f4628451ea
+19c5d78ed57b328d226cee9d4d27d50941c1665d95aa950e4705f7d542f429ae
+ae9cb2445639dc5470b362110b67c41e806843acac0e5974189cba3223b6a17b
+a655e4996972a1cf5d162084bb65ca2946ab4b7bb7d4e155b174eb839acb8427
+080880490b56e2de05102ab737dc0f06b755616de66bb0cc8418229e3983814e
+136addd59cd8bbba40f97fc8f8a3de8c591f10d4fec87ec803fb54c919085d7e
+496dfd8252c3df2caa0324afcb5e4dc7a9d130491211f17f526e22f253c913e0
+73102770e88c4c7874d6afe80e27897b6d3378ed11525d73607bb40adbd171c7
+7c540e5a954fa15016e745dc0ee3537c36c0acf43def8d92129d0f1ffb415eef
+6b6e89df9fdc81d12bcae4a6cdb1541ab089ad73fec7c4fd941193f2ae94b696
+d1d3c4a091caa484d1ccd131b1db7d9faa570f420ece3d76a609b6b8ce4ea26b
+82c93bca4825c150fb8de8f31e5e52d330ab4fd8120781c963ca2eaa73614ff3
+1bce91c9f68aa3f0c908113781b1555c2297ca9b99aa20c4c675b452d5270830
+3ba033641e303e5b0160e5c65d53f733336f0556edecd399f9d789a9264db9ac
+2097da2ddd1d953c25880cec1e4d1c7ffe13442ebdf4a7aa41de33a68efd7a0b
+1fce6702297b76dac94e212dc06b3f55ea151c95fb9fb7740163f7b5d507ab72
+077c4da8ec165b73c6531eb739658dedc399979dce0ba888ffed93f2f8a60034
+7d2d84741db42e163029fd31daeda551676a079d9dcf4b5ab60560ce1b83a9ed
+ada1c9ed7d3e144ae71b279820933c8451e3ae3f4ac352b53c749a01c3216141
+27c32866df88267850650020c5033111ed243eb9784f653a10a7e90d1abf4b8c
+8cf294344b99b064745386804613aee8dab9699b2e07daa8a0a2ff551a9beb2f
+20e9c21d7273d4a72082cb09493407425136238e7caf433698e59448529eb6e5
+6bed01fce89ccf9489a84a1b7dedf1e462587278aa4d0c814d38fc4c925be750
+06cc526fed9fe6bed61ef60c194cf1e88e2e119ce31d35c44dc2e050e58401c4
+6c4941f7558745853b126fe5b9dcbc5020c54baf7b1d9d30733feeb4025adac0
+e92745f0cab67d69ff9ff79bc024909894e91f9a1d4d1aab20a1d494b82c507a
+9226851b047f6d3f8850a976a36e68b4d07061c8b5af3fcfbbe64d1f8e4240ef
+371c4d8aac81e38cde1c96d2de203f838cb667e60585788b7a114d9c03f36e7b
+5770665edb3790d1cbb766c695c59f20f8b6179722a327e1721e319ddb6743ea
+0b6c56505e05887777293e7c2ae417e17acfda00fbf5a6e4871283d99f9e38ec
+803fe1dc6d33ba126bbdec8bccecfc49e4ebbf10bdfd7515e2423aa4a7b60cd3
+a575e536f6f04da83f2d346f65d5cd6bdd49f1e89ab6a924ef5ad50fa311677f
+bca34687558f6329dca7c4cad07ea61c9aa23b592123ad59d8f9b4e3a7ca0142
+08d6f824048640f484b43402e91554925ce757f57a0136e9576427cefba1580c
+9ce3dd12f700fdc18a504af822f5263aac232661b60f90fccdcddcd56047bc9f
+73aceb644a62f5f3acffbcc80081f246d4b515e137f58d33662dd5ec1a475792
+7fedfc74e76726fb4b0151d27885a34359cd5e725104c4cedc59075d1f897889
+fbcc32b9aa3ebd44205cd433fab92cd9f8ce16c02021567fa60d9bc0e1e0e9cc
+e682707a37c8be287d3b59c7733c4ae99b11dc3160f05cb22f4f6db9a1991939
+d957c1cd6d761db2b9a352ddeb4c6ab6ad7a2eded1268eea3eec75ecd9fc45cb
+c103d4d2fbf16ae2e924856ab2923ab9f57231380e60772b47431df680c92e80
+280e7088edf3bf99ff32ad34fa93ed423986507393f686a4ec32acea4cf8e5d8
+f9a1ce2a7dbbdd2ec2135ef1ba2c99aec028e6387175d04f33f9ac888fa65f7c
+4440841d2052ab6080f5b30bb4c4a285756d4c8c1bc48d6a21b75cd9f265870a
+689e671499cca72e9c009d4355e0d4a5c73841b114be90c094ab5fbd06b060da
+149cea7d39322445c92023c1da71a76ca6e80e4544630f4d5c6903f4880e67cc
+538e261cc8a0f576a77d2f66fffdd367707cd98205597203c4048e2d6838ab79
+3b992be2eb0f68d28e194fde68c6f660be37b0491447cb4d6f5efb966735d6e6
+35ba27514c9b938114f7d25f0718bf98b3283d88635555b5f0be80695a60ac59
+206e41ac26fba93e64e4ebbfda0b0ac7f300c38f94b11b3389905b25f8000b77
+4c5d4fe4e1d6a7d85b278a21520adab437161654540d9acf24a0a290bde00c27
+bcc74e89f99bdc8ae795d50bb855559bebde1fe5f4c7304594e43e82330c6f42
+b9efe09727352d5021a1241f257e36f09ae300827129bc9f2769837c0c980377
+39cfc01240edb3bc9a9b8b40ba43d2ccb2860e63e3f2409d6bd00bfb52d1c2ff
+9a6cb5caf61200892a3c754b6c6bfaf934cde2248a7b3cfb55b9eecec2fab06b
+00772b4a0f99170d41468ac20da725ff7be66b65b48cc0de4952af3a069e5ea5
+69cf834ceeb5abad491733cbec54a377c8285a8f60c8a91ff449b6e7583ac9eb
+2b15c357dbe87ec498f2810b01401579001e9ff28125fb775da24bf73dd2045a
+d151f003c2c4a0610b676489317a7fe57f8da5580fb6a0d61dedf8bc3446c161
+e0cf688c8c5bfce475fdf841f55061c7f874afac01fffaab4f7433554337e315
+msg3:
+1cde3f823aa4be15dc99d8f261b7ce357d151dfd058f97844dffd4f3ad8459b4
+
+# Outputs
+key: d9aed4b9bf9ed877cd7610d39418463cdc75bce78219ba526f5e093a374602e4
+th: 83d0a82d3f79f83169d269b818df4e35102bc48d783d6c4909719847c2234791
+export_secret:
+f924db6f7fe00c81dc7bb56aaf2bf453238a38dae9635c3a4cc039153aad66bb
+export:
+be944e9935a18be07a727d66ae8ff3e2754fba4d25fd0706a9d727699297aa9b
+</pre><a href="#appendix-C-7" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-D">
+      <h2 id="name-authors-addresses">
+<a href="#name-authors-addresses" class="section-name selfRef">Authors' Addresses</a>
+      </h2>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Jelle Vos</span></div>
+<div dir="auto" class="left"><span class="org">Apple, Inc.</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:jelle_v_vos@apple.com" class="email">jelle_v_vos@apple.com</a>
+</div>
+</address>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Stanislaw Jarecki</span></div>
+<div dir="auto" class="left"><span class="org">University of California, Irvine</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:sjarecki@ics.uci.edu" class="email">sjarecki@ics.uci.edu</a>
+</div>
+</address>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Christopher A. Wood</span></div>
+<div dir="auto" class="left"><span class="org">Cloudflare</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:caw@heapingbits.net" class="email">caw@heapingbits.net</a>
+</div>
+</address>
+</section>
+</div>
+<script>const toc = document.getElementById("toc");
+toc.querySelector("h2").addEventListener("click", e => {
+  toc.classList.toggle("active");
+});
+toc.querySelector("nav").addEventListener("click", e => {
+  toc.classList.remove("active");
+});
+</script>
+</body>
+</html>

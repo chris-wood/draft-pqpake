@@ -1,0 +1,1638 @@
+
+
+
+
+Network Working Group                                             J. Vos
+Internet-Draft                                               Apple, Inc.
+Intended status: Informational                                S. Jarecki
+Expires: 2 July 2027                    University of California, Irvine
+                                                              C. A. Wood
+                                                              Cloudflare
+                                                        29 December 2026
+
+
+ OQUAKE+: An Augmented Post-Quantum Password-Authenticated Key Exchange
+                   draft-vos-cfrg-oquake-plus-latest
+
+Abstract
+
+   This document specifies OQUAKE+, a post-quantum augmented password-
+   authenticated key exchange (PAKE) protocol.  OQUAKE+ is suitable for
+   client-server settings where only one party (the client) knows the
+   password, and the server stores a verifier for it.  It takes three
+   messages and provides security against a quantum-capable attacker.
+
+   OQUAKE+ is obtained by applying a transformation to OQUAKE, a post-
+   quantum symmetric PAKE.  This document defines that transformation,
+   which consists of registration and password confirmation, so that it
+   can also be applied to other symmetric PAKEs that share OQUAKE's
+   interface.  It also provides recommended configurations for OQUAKE+.
+
+About This Document
+
+   This note is to be removed before publishing as an RFC.
+
+   Status information for this document may be found at
+   https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake-plus/.
+
+   Discussion of this document takes place on the CFRG Crypto Forum
+   Research Group mailing list (mailto:cfrg@ietf.org), which is archived
+   at https://mailarchive.ietf.org/arch/browse/cfrg/.  Subscribe at
+   https://www.ietf.org/mailman/listinfo/cfrg/.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/chris-wood/draft-pqpake.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 2 July 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.
+
+Table of Contents
+
+   1.  Introduction
+   2.  Conventions and Definitions
+     2.1.  Definitions from OQUAKE
+   3.  Cryptographic Dependencies
+     3.1.  Key Encapsulation Mechanism with Key Derivation
+     3.2.  Key Stretching Function
+   4.  PAKE-to-aPAKE Transformation
+     4.1.  Offline Registration
+       4.1.1.  Generating Verifiers
+       4.1.2.  Client Registration
+     4.2.  Password Confirmation
+   5.  The OQUAKE+ Protocol
+     5.1.  Initiation
+     5.2.  Response
+     5.3.  Finish
+     5.4.  Verify
+   6.  Configurations
+     6.1.  Common Parameters
+     6.2.  OQUAKE+ with ML-KEM-1024
+     6.3.  OQUAKE+ with ML-KEM-768
+     6.4.  OQUAKE+ with ML-KEM-1024 and KDF-TurboSHAKE256
+     6.5.  Defining New Configurations
+   7.  Implementation Considerations
+   8.  Security Considerations
+     8.1.  Identities
+     8.2.  Export Key
+     8.3.  Verifier Compromise
+     8.4.  Timing Attacks on Password Confirmation
+     8.5.  Maturity of the Analysis
+   9.  IANA Considerations
+   10. References
+     10.1.  Normative References
+     10.2.  Informative References
+   Appendix A.  Deriving parameters
+   Appendix B.  Message Encodings
+     B.1.  Password Confirmation Message Encoding
+     B.2.  OQUAKE+ Message Encoding
+     B.3.  Registration Message Encoding
+   Appendix C.  Test Vectors
+   Authors' Addresses
+
+1.  Introduction
+
+   Asymmetric (or Augmented) Password Authenticated Key Exchange (aPAKE)
+   protocols are designed to provide password authentication and
+   mutually authenticated key exchange in a client-server setting
+   without relying on a public key infrastructure (PKI) and without
+   disclosing passwords to servers or other entities other than the
+   client machine.  The only stage where PKI is required is during a
+   client's registration.  OPAQUE-3DH [OPAQUE] and SPAKE2+ [SPAKE2PLUS]
+   are two examples of specified aPAKE protocols.  Neither provides
+   security against a quantum-capable attacker; see Section 9.2 of
+   [OQUAKE].
+
+   This document specifies OQUAKE+, a post-quantum aPAKE.  It is built
+   from the post-quantum symmetric PAKE OQUAKE [OQUAKE] in two steps:
+
+   1.  Section 4 defines a PAKE-to-aPAKE transformation, which adds
+       registration and password confirmation to a symmetric PAKE.
+
+   2.  Section 5 applies this transformation to OQUAKE, which yields
+       OQUAKE+.
+
+   This document specifies only what OQUAKE+ adds to OQUAKE, so an
+   implementer needs both documents; Section 2.1 lists what it takes
+   from [OQUAKE].  [CPACEOQUAKE] applies the same transformation to a
+   hybrid of CPace and OQUAKE.  Section 2 of [OQUAKE] compares the use
+   cases of these protocols.
+
+2.  Conventions and Definitions
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+2.1.  Definitions from OQUAKE
+
+   This document uses the following definitions from [OQUAKE] without
+   repeating them.
+
+       +============================================+==============+
+       | Definition                                 | Specified in |
+       +============================================+==============+
+       | Notation and pseudocode, including random, | Section 3.1  |
+       | XOR, lv_encode, lv_decode, and None        | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | KEM syntax: Encaps, Decaps, Nct, and Npk   | Section 4.1  |
+       |                                            | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | BUA-sKEM, ML-BUA-sKEM-768, and ML-BUA-     | Section 4.2  |
+       | sKEM-1024                                  | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | KDF: Extract, Expand, Nx, HKDF-SHA-256,    | Section 4.3  |
+       | and KDF-TurboSHAKE256                      | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | Common PAKE interface: PRS, U, S, aad,     | Section 5 of |
+       | public_context, and session key            | [OQUAKE]     |
+       +--------------------------------------------+--------------+
+       | Transcript hash th and the function TH     | Section 5.1  |
+       |                                            | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | Use of th and DST by an outer protocol     | Section 5.2  |
+       |                                            | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | OQUAKE.Init, OQUAKE.Respond, and           | Section 6 of |
+       | OQUAKE.Finish                              | [OQUAKE]     |
+       +--------------------------------------------+--------------+
+       | Configuration identifiers, and the DST     | Section 7.1  |
+       | derived from them                          | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | EncodePublicContext and the OQUAKE message | Appendix B   |
+       | encodings                                  | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+       | Requirements for transport mappings        | Appendix C   |
+       |                                            | of [OQUAKE]  |
+       +--------------------------------------------+--------------+
+
+                      Table 1: Definitions from OQUAKE
+
+3.  Cryptographic Dependencies
+
+   In addition to the dependencies of OQUAKE, a BUA-sKEM and a KDF,
+   OQUAKE+ has two dependencies:
+
+   *  Key Encapsulation Mechanism (KEM) with key derivation from a seed;
+      Section 3.1
+
+   *  Key Stretching Function (KSF); Section 3.2
+
+3.1.  Key Encapsulation Mechanism with Key Derivation
+
+   Password confirmation uses an IND-CCA-secure KEM with key derivation
+   from a seed.  It provides the KEM functions of [OQUAKE], with the
+   following function in place of KeyGen:
+
+   *  DeriveKeyPair(seed): Deterministic algorithm to derive a key pair
+      (sk, pk) from the byte string seed, where seed MUST have Nseed
+      bytes.
+
+   *  Nseed: The length in bytes of the seed used to derive a key pair.
+
+   The configurations in this document (Section 6) use ML-KEM-768 and
+   ML-KEM-1024 [FIPS203], for which DeriveKeyPair uses the seed
+   directly: it is KeyGen_internal(seed[0:32], seed[32:64]).
+
+3.2.  Key Stretching Function
+
+   This specification makes use of a Key Stretching Function (KSF),
+   which is a slow and expensive cryptographic hash function with the
+   following API:
+
+   *  Stretch(msg, salt, L): Apply a key stretching function to stretch
+      the input msg and salt salt, hardening it against offline
+      dictionary attacks.  This function also needs to satisfy collision
+      resistance.  The output is a string of L bytes.
+
+   The configurations in this document use Argon2id [ARGON2] as the KSF,
+   with the parameters of its SECOND RECOMMENDED option (Section 4 of
+   [ARGON2]): m = 2^16 KiB of memory, t = 3 passes, and p = 4 lanes.
+   For Argon2id with memory m, t passes, and p lanes, Stretch(msg, salt,
+   L) is Argon2(P = msg, S = salt, p, T = L, m, t, v = 0x13, K = "", X =
+   "", y = 2) as defined in Section 3.2 of [ARGON2].  The KSF remains a
+   configuration parameter, so that a configuration with a different KSF
+   or different KSF parameters can be defined if Argon2id or its
+   parameters need to change (Section 6).  A different choice of KSF
+   parameters always results in a different configuration identifier,
+   and therefore a different DST.
+
+   Some deployments may want to choose KSF parameters per user, e.g., to
+   raise them over time.  Such parameters would have to reach the
+   client, e.g., together with the salt, and the client would need to
+   enforce a minimum that it does not go below, since an attacker that
+   can change the parameters can weaken them.  This document does not
+   specify such a mechanism.
+
+4.  PAKE-to-aPAKE Transformation
+
+   The transformation transforms a symmetric PAKE into an asymmetric
+   (augmented) PAKE, in which the server stores a verifier for the
+   client's password, instead of the password itself.  It is a close
+   variant of the `augmented PAKE' constructions presented in [LLH24]
+   and in [Gu24].  The symmetric PAKE implements the common interface of
+   [OQUAKE], and the transformation uses only the session key and the
+   transcript hash that it outputs.  The functions in this section use
+   the configuration's PC-KDF, PC-KSF, and KEM as their KDF, KSF, and
+   KEM, whereas the symmetric PAKE uses the PAKE-KDF (Section 6).
+
+   The verifier consists of three parts, derived from the output of a
+   key stretching function on the client's password and a random secret.
+   The first Nv bytes of the KSF output are denoted v, which makes up
+   the first part of the verifier.  The remaining Nsec bytes, which we
+   call pw_secret, are combined with reg_secret, a secret random value
+   generated at registration, to derive a KEM key pair.  The public key
+   of this key pair and reg_secret are the second and third parts of the
+   verifier.  This KEM does not have to be a BUA-sKEM.  The client also
+   derives an export secret from pw_secret and reg_secret (Section 8.2),
+   which the server does not learn.
+
+   In each session, the client and server first run the symmetric PAKE
+   with v instead of the PRS, yielding session key SK and transcript
+   hash th.  The server then uses SK, th, the KEM public key pk, and
+   reg_secret to challenge the client to prove knowledge of pw_secret
+   (Section 4.2).  Password confirmation relies on SK for
+   confidentiality, so it cannot be used as a standalone protocol and
+   SHOULD NOT be used outside of this transformation.
+
+               Client                      Server
+                 |                           |
+                 |     +--------------+      |
+                 |     |  Symmetric   |      |
+          v ---->+---->|     PAKE     |<-----+<---- v
+                 |     +--------------+      |
+                 |            |              |
+                 |          SK, th           |
+                 |            |              |
+                 |     +--------------+      |
+                 |     |   Password   |      |
+   pw_secret --->+---->| confirmation |<-----+<---- pk, reg_secret
+                 |     +--------------+      |
+                          |        |
+     client_key, th, <----+        +----> server_key, th
+     export_secret
+
+4.1.  Offline Registration
+
+   This subsection specifies functions for generating a verifier and a
+   protocol for registering clients.
+
+4.1.1.  Generating Verifiers
+
+   Verifiers are random-looking values derived from password-related
+   strings from which it is computationally impractical to derive the
+   password-related string.  To make verifiers unique between different
+   users with the same password or servers that they interact with, we
+   employ a salt, a user account identifier, and an optional server
+   identifier.  The same identifiers also make up the public_context of
+   each session (Section 8.1).  GenVerifierMaterial first compresses
+   PRS, U, and S with the KDF, so that the KSF takes a fixed-length
+   input.  The material required for the verifier is generated as
+   follows:
+
+   GenVerifierMaterial
+
+   Input:
+   - PRS, password-related string, a byte string
+   - salt, client-specific salt, a byte string
+   - U and S, client and server identifiers
+
+   Output:
+   - v, the first part of the verifier, a byte string of Nv bytes
+   - pw_secret, a password-derived secret, a byte string of Nsec bytes
+
+   Parameters:
+   - KEM, a KEM instance
+   - KDF, a KDF instance
+   - KSF, a parameterized KSF instance
+   - DST, domain separation tag, a byte string
+
+   def GenVerifierMaterial(PRS, salt, U, S):
+     ksf_input = KDF.Extract(DST || "KSF", lv_encode(PRS) ||
+                             lv_encode(U) || lv_encode(S))
+     material = KSF.Stretch(ksf_input, salt, Nv + Nsec)
+     v = material[0:Nv]
+     pw_secret = material[Nv:Nv + Nsec]
+     return v, pw_secret
+
+   The KEM key pair is derived from pw_secret and reg_secret as follows:
+
+DeriveKEMSeed
+
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
+
+Output:
+- kem_seed, the seed for KEM.DeriveKeyPair, a byte string of KEM.Nseed bytes
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def DeriveKEMSeed(pw_secret, reg_secret):
+  prk = KDF.Extract(pw_secret, DST || "KEMSeed" || reg_secret)
+  kem_seed = KDF.Expand(prk, DST || "kem_seed", KEM.Nseed)
+  return kem_seed
+
+   The client's export secret (Section 8.2) is derived from pw_secret
+   and reg_secret as follows:
+
+DeriveExportSecret
+
+Input:
+- pw_secret, a password-derived secret, a byte string of Nsec bytes
+- reg_secret, a secret random value of 32 bytes
+
+Output:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def DeriveExportSecret(pw_secret, reg_secret):
+  export_salt = KDF.Expand(reg_secret, DST || "ExportKey", KDF.Nx)
+  export_secret = KDF.Extract(export_salt, pw_secret)
+  return export_secret
+
+   Applications do not use export_secret directly.  They derive keys
+   from it with Export, which, like the exporter of TLS 1.3 (Section 7.5
+   of [RFC8446]), takes a label, a context, and an output length:
+
+Export
+
+Input:
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+- label, a byte string that identifies the use of the exported key
+- context, optional context for the exported key, a byte string
+- L, the length of the exported key in bytes
+
+Output:
+- exported_key, a byte string of L bytes
+
+Parameters:
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Export(export_secret, label, context, L):
+  info = DST || "Export" || lv_encode(label) || lv_encode(context)
+  exported_key = KDF.Expand(export_secret, info, L)
+  return exported_key
+
+   To derive the verifier (v, pk, reg_secret), along with the client's
+   export secret, we use the following function:
+
+GenVerifier
+
+Input:
+- PRS, password-related string, a byte string
+- salt, client-specific salt, a byte string
+- U and S, client and server identifiers
+
+Output:
+- v, the first part of the verifier, a byte string of Nv bytes
+- pk, the second part of the verifier, a KEM public key
+- reg_secret, the third part of the verifier, a secret random value of 32 bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Parameters:
+- KEM, a KEM instance
+
+def GenVerifier(PRS, salt, U, S):
+  v, pw_secret = GenVerifierMaterial(PRS, salt, U, S)
+  reg_secret = random(32)
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+  return v, pk, reg_secret, export_secret
+
+   The server MUST store pk and reg_secret; it MUST NOT store pw_secret.
+   The client keeps export_secret, if it uses one, and MUST NOT send it
+   to the server.  A fresh reg_secret MUST be generated for each
+   registration.  The server sends reg_secret to the client only in
+   encrypted form during password confirmation (Section 4.2), so the
+   client does not need to store it.
+
+   Because the KSF is deliberately expensive, a client MAY compute (v,
+   pw_secret) once and store it in place of PRS, and use the stored
+   values instead of calling GenVerifierMaterial when initiating the
+   protocol.  The stored (v, pw_secret) SHOULD be protected in the same
+   way as PRS, since it allows authenticating as the client to that
+   server.
+
+4.1.2.  Client Registration
+
+   The registration phase consists of one message sent from the client
+   to the server.  This message contains the verifier (v, pk,
+   reg_secret) and a 32-byte salt.  The server stores this information
+   corresponding to the client for future use in the verification flow.
+   This phase requires a secure channel from client to server in order
+   to transfer the verifier.  The salt can be sent in plain text.  In
+   some cases, there may not be a secure channel, but the server may
+   already know the password.  In such cases, the server MAY instead
+   choose the salt, compute the verifier on behalf of the client using
+   GenVerifier, store it, and erase the password, pw_secret, and
+   export_secret.  Since such a server knew the export secret, the
+   client SHOULD NOT rely on keys exported from such a registration
+   (Section 8.2).
+
+   We recommend that the salt is a random byte string: salt =
+   random(32).  The client needs the salt before it sends its first
+   protocol message, since the symmetric PAKE already runs over v.  It
+   can store the salt, or derive it from some client-specific value that
+   it knows and can retain locally.  Otherwise, it obtains the salt from
+   the server, which can send it in plain text, in an additional round
+   trip before the protocol starts.  That round trip requires the client
+   to first identify its registration to the server.
+
+   A high level flow overview of the registration flow is below.
+
+   Client: PRS, salt, U, S              Server: N/A
+          ---------------------------------------
+    (v, pk, reg_secret) = GenVerifier(PRS, salt, U, S)
+               |                           |
+               | salt,v,pk,reg_secret,U,S  |
+               |-------------------------->|
+               |                           |
+               |                Store (salt, v, pk, reg_secret, U, S)
+               |                           |
+          ---------------------------------------
+
+4.2.  Password Confirmation
+
+   Password confirmation is a challenge-response exchange after the
+   symmetric PAKE finishes.  Both parties input the key SK and the
+   transcript hash th output by the symmetric PAKE.  The server must
+   also input the client's registered public key pk and reg_secret,
+   while the client inputs the corresponding pw_secret.  The server
+   creates a challenge in the form of a KEM ciphertext encapsulated for
+   that pk, which it encrypts together with reg_secret using SK.  The
+   client decrypts both using SK and proves that it can decapsulate the
+   ciphertext.  It does so by deriving the KEM's secret decapsulation
+   key from pw_secret and reg_secret.  Since reg_secret reaches the
+   client in encrypted form, the time the client takes to derive the KEM
+   key pair does not help an attacker that does not know the verifier to
+   perform offline password guessing (Section 8.4).  The challenge also
+   contains client_confirm, which depends on SK and on the encapsulated
+   key.  It lets the client check that the server knows both, which
+   requires the full verifier (v, pk, reg_secret) or the password.
+
+   The state returned by Challenge holds the server's candidate session
+   key.  This key MUST NOT be released to the calling application, used
+   to protect traffic, or otherwise acted upon before Verify has
+   confirmed the client's response.  Implementations SHOULD keep the
+   state opaque so that server_key is reachable only as the return value
+   of Verify.
+
+PC.Challenge
+
+Input:
+- SK, the key output by the symmetric PAKE, a byte string
+- th, the transcript hash output by the symmetric PAKE, a byte string
+- pk, part of the client's registered verifier, a KEM public key
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
+
+Output:
+- state, opaque state for the server to store
+- challenge, a protocol message for the server to send to the client
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Challenge(SK, th, pk, reg_secret):
+  (k, c) = KEM.Encaps(pk)
+  r = KDF.Expand(SK, DST || "OTP", Nct + 32)
+  enc_c = XOR(c || reg_secret, r)
+
+  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
+  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
+  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
+  server_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+
+  th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
+  challenge = (enc_c, client_confirm)
+
+  return State(server_confirm, server_key, th_out), challenge
+
+   The client decrypts the KEM ciphertext and reg_secret using SK, re-
+   derives the KEM key pair from pw_secret and reg_secret, and
+   decapsulates the ciphertext to derive the password confirmation
+   values and its session key.  It aborts if the server-provided
+   confirmation value does not match its own.  Otherwise, it returns its
+   session key, its own confirmation value, the transcript hash, and its
+   export secret, which it derives only after client_confirm verifies.
+
+PC.Respond
+
+Input:
+- SK, the key output by the symmetric PAKE, a byte string
+- th, the transcript hash output by the symmetric PAKE, a byte string
+- pw_secret, the password-derived secret output by GenVerifierMaterial, a byte string of Nsec bytes
+- challenge, the server's password confirmation challenge
+
+Output:
+- client_key, a byte string of Nkey bytes
+- server_confirm, a protocol message for the client to send to the server, a byte string of Nkc bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- KEM, a KEM instance
+- KDF, a KDF instance
+- DST, domain separation tag, a byte string
+
+def Respond(SK, th, pw_secret, challenge):
+  (enc_c, client_confirm_target) = challenge
+
+  r = KDF.Expand(SK, DST || "OTP", Nct + 32)
+  c_and_secret = XOR(enc_c, r)
+  c = c_and_secret[0:Nct]
+  reg_secret = c_and_secret[Nct:Nct + 32]
+
+  (sk, pk) = KEM.DeriveKeyPair(DeriveKEMSeed(pw_secret, reg_secret))
+
+  try:
+    k = KEM.Decaps(c, sk)
+  catch DecapsError:
+    raise AuthenticationError
+
+  prk_pc = KDF.Extract(SK, DST || "PC" || th || enc_c || k)
+  client_confirm = KDF.Expand(prk_pc, DST || "client_confirm", Nkc)
+  if client_confirm != client_confirm_target:
+    raise AuthenticationError
+
+  server_confirm = KDF.Expand(prk_pc, DST || "server_confirm", Nkc)
+  client_key = KDF.Expand(prk_pc, DST || "key", Nkey)
+  th_out = TH("PC", th, enc_c, client_confirm, server_confirm)
+  export_secret = DeriveExportSecret(pw_secret, reg_secret)
+
+  return client_key, server_confirm, th_out, export_secret
+
+   Upon receipt of the response, the server validates that the password
+   confirmation value matches its own value.  If the value does not
+   match, the server aborts.  Otherwise, the server outputs its session
+   key and the transcript hash.
+
+PC.Verify
+
+Input:
+- state, opaque state produced by Challenge
+- server_confirm_target, the client's response, a byte string
+
+Output:
+- server_key, a byte string of Nkey bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+def Verify(state, server_confirm_target):
+  (server_confirm, server_key, th_out) = state
+  if server_confirm != server_confirm_target:
+    raise AuthenticationError
+  return server_key, th_out
+
+5.  The OQUAKE+ Protocol
+
+   OQUAKE+ is the augmented PAKE obtained by applying the transformation
+   of Section 4 to OQUAKE.  The client initiates OQUAKE, and the server
+   sends its password confirmation challenge together with its OQUAKE
+   response, so the protocol consists of three messages.
+
+   A high level overview of OQUAKE+ is below.
+
+   Client: PRS,salt,U,S,aad               Server: v,pk,reg_secret,
+                                                  U,S,aad
+             ----------------------------------------
+   ctx, msg1 = OQUAKE+.Init(                      |
+     PRS,salt,U,S)                                |
+               |               msg1               |
+               |--------------------------------->|
+               |                                  |
+               |                 ctx, msg2 = OQUAKE+.Respond(
+               |                   v,U,S,aad,msg1,pk,reg_secret)
+               |                                  |
+               |               msg2               |
+               |<---------------------------------|
+               |                                  |
+   client_key, msg3, th, export_secret =          |
+     OQUAKE+.Finish(ctx,msg2,aad)                 |
+               |                                  |
+               |               msg3               |
+               |--------------------------------->|
+               |                                  |
+               |    server_key, th = OQUAKE+.Verify(ctx,msg3)
+               |                                  |
+             ----------------------------------------
+         output client_key, th             output server_key, th
+
+   OQUAKE+ is parameterized by a BUA-sKEM, KEM, KDF, and KSF; see
+   Section 6 for the RECOMMENDED configurations.  The byte-level
+   encoding of the OQUAKE+ protocol messages is specified in Appendix B.
+
+5.1.  Initiation
+
+   Init derives the verifier material from the client's password
+   (Section 4.1.1) and initiates OQUAKE with v in place of PRS.  The
+   client and server identifiers used at registration also make up the
+   public_context (Section 8.1).
+
+   OQUAKE+.Init
+
+   Input:
+   - PRS, password-related string, a byte string
+   - salt, client-specific salt, a byte string
+   - U and S, client and server identifiers used at registration
+
+   Output:
+   - state, opaque state for the initiator to store
+   - msg, a protocol message for the initiator to send to the responder
+
+   Parameters:
+   - OQUAKE, parameterized instance of OQUAKE
+
+   def Init(PRS, salt, U, S):
+     (v, pw_secret) = GenVerifierMaterial(PRS, salt, U, S)
+     public_context = EncodePublicContext(U, S)
+     ctx, msg = OQUAKE.Init(v, public_context, None)
+     return State(ctx, pw_secret), msg
+
+5.2.  Response
+
+   The server responds to OQUAKE and challenges the client to confirm
+   its password.  As described in Section 4.2, the server_key held in
+   the returned state MUST NOT be used before Verify succeeds.
+
+OQUAKE+.Respond
+
+Input:
+- v, part of the client's registered verifier, a byte string of Nv bytes
+- U and S, client and server identifiers used at registration
+- aad, optional associated data, a byte string
+- init_msg, the initiator's protocol message
+- pk, part of the client's registered verifier, a KEM public key
+- reg_secret, part of the client's registered verifier, a byte string of 32 bytes
+
+Output:
+- state, opaque state for the server to store values to complete the protocol
+- resp_msg, a protocol message for the responder to send to the initiator
+
+Parameters:
+- OQUAKE, parameterized instance of OQUAKE
+- PC, password confirmation
+
+def Respond(v, U, S, aad, init_msg, pk, reg_secret):
+  public_context = EncodePublicContext(U, S)
+  oquake_resp, SK, th = OQUAKE.Respond(v, public_context, None, aad,
+                                       init_msg)
+  state, challenge = PC.Challenge(SK, th, pk, reg_secret)
+  resp_msg = (oquake_resp, challenge)
+  return state, resp_msg
+
+5.3.  Finish
+
+   As part of Finish, the client finishes OQUAKE and responds to the
+   password confirmation challenge.  It raises an AuthenticationError if
+   password confirmation fails.
+
+OQUAKE+.Finish
+
+Input:
+- state, opaque state produced by Init
+- resp_msg, the responder's protocol message
+- aad, optional associated data, a byte string
+
+Output:
+- client_key, a byte string of Nkey bytes
+- response, a protocol message for the client to send to the server
+- th, transcript hash, a byte string of KDF.Nx bytes
+- export_secret, the client's export secret, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- OQUAKE, parameterized instance of OQUAKE
+- PC, password confirmation
+
+def Finish(state, resp_msg, aad):
+  (ctx, pw_secret) = state
+  (oquake_resp, challenge) = resp_msg
+
+  SK, th = OQUAKE.Finish(ctx, oquake_resp, aad)
+
+  return PC.Respond(SK, th, pw_secret, challenge)
+
+5.4.  Verify
+
+   Verify checks the client's password confirmation value and outputs
+   the server's session key and the transcript hash.
+
+OQUAKE+.Verify
+
+Input:
+- state, opaque state produced by Respond
+- response, the client's response message, a byte string
+
+Output:
+- server_key, a byte string of Nkey bytes
+- th, transcript hash, a byte string of KDF.Nx bytes
+
+Exceptions:
+- AuthenticationError, raised when the password confirmation values do not match
+
+Parameters:
+- PC, password confirmation
+
+def Verify(state, response):
+  return PC.Verify(state, response)
+
+6.  Configurations
+
+   This section gives RECOMMENDED configurations for OQUAKE+, in order
+   of preference.  Appendix C contains a test vector for the first
+   configuration.  An OQUAKE+ configuration extends the corresponding
+   OQUAKE configuration with the KEM used to carry the confirmation
+   challenge and the KSF used to derive v and pw_secret at registration.
+   Since both the symmetric PAKE and the transformation use a KDF, they
+   are distinguished by "PC-" and "PAKE-" prefixes: PC-KDF and PC-KSF
+   belong to the PAKE-to-aPAKE transformation (Section 4), and PAKE-KDF
+   is the KDF of OQUAKE.  All configurations use the same ML-KEM
+   parameter set in OQUAKE and for password confirmation.
+
+   Identifiers and DSTs follow the rules of [OQUAKE].  The identifier of
+   an augmented configuration names the password confirmation KEM after
+   the BUA-sKEM, followed by the KSF and its parameters, e.g., argon2id-
+   m65536-t3-p4 for Argon2id with m = 65536 KiB, t = 3 passes, and p = 4
+   lanes, and by the KDF if it is not HKDF-SHA-256.  The DST enters
+   every KDF and KSF input, so it also binds the KSF and its parameters,
+   without sending them.  The OQUAKE+ DST applies throughout, including
+   within OQUAKE.
+
+6.1.  Common Parameters
+
+   In addition to the common parameters of OQUAKE (Section 7.2 of
+   [OQUAKE]), the RECOMMENDED parameters are (see Appendix A):
+
+   *  Nv = 32
+
+   *  Nsec = 32
+
+6.2.  OQUAKE+ with ML-KEM-1024
+
+   This is the preferred configuration, since ML-KEM-1024 provides a
+   larger security margin (Appendix A.2 of [OQUAKE]).
+
+   *  Identifier: oquakeplus-mlbuaskem1024-mlkem1024-argon2id-
+      m65536-t3-p4
+
+   *  BUA-sKEM: ML-BUA-sKEM-1024
+
+   *  PAKE-KDF: HKDF-SHA-256
+
+   *  KEM: ML-KEM-1024 [FIPS203], where Nseed = 64, Nct = 1568, and Npk
+      = 1568.
+
+   *  PC-KDF: HKDF-SHA-256
+
+   *  PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+
+   *  DST:
+      bba4190ff7865bc8b32e32315b108833dcb6a104adacff28b83648310b718546
+
+6.3.  OQUAKE+ with ML-KEM-768
+
+   This configuration can be considered when the bandwidth cost would
+   otherwise be too high.
+
+   *  Identifier: oquakeplus-mlbuaskem768-mlkem768-argon2id-m65536-t3-p4
+
+   *  BUA-sKEM: ML-BUA-sKEM-768
+
+   *  PAKE-KDF: HKDF-SHA-256
+
+   *  KEM: ML-KEM-768 [FIPS203], where Nseed = 64, Nct = 1088, and Npk =
+      1184.
+
+   *  PC-KDF: HKDF-SHA-256
+
+   *  PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+
+   *  DST:
+      9f7009c63de2e20934ac4370c57f7aae3ab20be5cbc6bdc943f6a8bda37e9133
+
+6.4.  OQUAKE+ with ML-KEM-1024 and KDF-TurboSHAKE256
+
+   This configuration is the preferred configuration with KDF-
+   TurboSHAKE256 in place of HKDF-SHA-256 for both KDFs.  It suits
+   implementations that prefer to use only SHA-3-based primitives, apart
+   from the BLAKE2b used inside Argon2id.
+
+   *  Identifier: oquakeplus-mlbuaskem1024-mlkem1024-argon2id-
+      m65536-t3-p4-turboshake256
+
+   *  BUA-sKEM: ML-BUA-sKEM-1024
+
+   *  PAKE-KDF: KDF-TurboSHAKE256
+
+   *  KEM: ML-KEM-1024 [FIPS203], where Nseed = 64, Nct = 1568, and Npk
+      = 1568.
+
+   *  PC-KDF: KDF-TurboSHAKE256
+
+   *  PC-KSF: Argon2id(m = 65536, t = 3, p = 4)
+
+   *  DST:
+      c4ffabd349016f51920637dde4b80284971855ecacc9ac74410bb20e25c91b01
+
+6.5.  Defining New Configurations
+
+   Other documents can define configurations of OQUAKE+, or of another
+   symmetric PAKE to which the transformation is applied.  The
+   requirements in Section 7.6 of [OQUAKE] apply, along with the
+   following:
+
+   1.  The parameters MUST correspond with the KEM.  E.g., Nseed must
+       have the correct length.
+
+   2.  The identifier MUST name the KSF and the KSF's parameters, so
+       that configurations that differ in the parameters of the KSF have
+       different identifiers.
+
+   3.  A configuration MUST meet the following minimums, which follow
+       from the analysis in Appendix A:
+
+       *  The KEM achieves b >= 128 against both classical and quantum
+          attackers, which excludes ML-KEM-512.
+
+       *  Nv >= 32 and Nsec >= 32.
+
+7.  Implementation Considerations
+
+   The implementation considerations for OQUAKE (Section 8 of [OQUAKE])
+   apply.  In addition, OQUAKE+ has the following explicit error:
+
+   *  AuthenticationError: Password confirmation fails at the client or
+      server; Section 4.2
+
+   In password confirmation, KEM.Encaps fails only if the registered
+   public key pk is not a valid public key, which the server can check
+   when it stores the verifier.
+
+8.  Security Considerations
+
+   The security considerations for OQUAKE (Section 9 of [OQUAKE]) also
+   apply to OQUAKE+. This section discusses those that are specific to
+   augmented PAKEs, i.e., to the transformation in Section 4.
+
+   OQUAKE+ does not provide hybrid security: its password hiding, like
+   that of OQUAKE, relies on post-quantum assumptions alone.
+   [CPACEOQUAKE] specifies an augmented PAKE with hybrid security.
+
+8.1.  Identities
+
+   In contrast to the symmetric PAKE setting, party identities in the
+   asymmetric PAKE setting play a different role.  The very nature of
+   the asymmetric PAKE is that one server, with many different
+   registered passwords, can authenticate many different clients.
+   Consequently, when the protocol runs, the server needs some way to
+   determine which password registration to use in the protocol.  Beyond
+   ensuring that the server is authenticating the correct client, the
+   client's identity is what helps the server make this selection.
+
+   However, the server identifier carries a similar burden.  Indeed, the
+   server identifier is used to distinguish distinct server instances
+   from each other so, for example, a client cannot mistakenly
+   authenticate with server A when communicating with server B.  This is
+   especially important if the client re-uses their identifier across
+   server instances, since a password registration for server A would
+   then be valid for server B if the server identity were not
+   incorporated into the protocol.
+
+   Based on this, client and server identities are RECOMMENDED for
+   augmented PAKEs.  Both client and server identities can be long-
+   lived, e.g., a client identity could be an email address and a server
+   identity could be a domain name.
+
+   The identifiers input to GenVerifierMaterial identify the
+   registration.  Augmented PAKEs also use them as the U and S of each
+   session, so that applications provide the same (U, S, aad) inputs to
+   symmetric and augmented PAKEs.  Information that binds an individual
+   session, e.g., network addresses, can be bound through aad
+   (Section 9.4 of [OQUAKE]).
+
+   Practically, applications should be mindful of what happens when
+   these identities change.  Since they are both included in the
+   password verifier (see Section 4.1.1), changing either identifier
+   will require the verifier to be re-computed and the client to be re-
+   registered.  For a single client, this change is minimal, but for a
+   single server, which can have many registered clients, this change
+   can be expensive.  Applications therefore ought to consider the
+   longevity and uniqueness of their party identifiers when
+   instantiating these protocols.
+
+8.2.  Export Key
+
+   Augmented PAKEs give the client an export secret, from which it
+   derives export keys with Export(label, context, L) (Section 4.1.1),
+   much like the export key of OPAQUE [OPAQUE].  Export keys allow the
+   client to protect data under its password, e.g., to encrypt a backup
+   that it stores at the server, without making that data subject to
+   offline password guessing by anyone who does not hold the verifier.
+   The export secret is fixed per registration: the client obtains it
+   from GenVerifier at registration and from password confirmation in
+   every subsequent session, and it changes only when the client
+   registers again.
+
+   Export gives each use its own key, separated by its label and
+   context, so applications do not use one raw key for several purposes.
+   Implementations SHOULD expose Export to applications rather than
+   export_secret itself.
+
+   The export secret is derived from pw_secret and reg_secret
+   (Section 4.1.1).  It depends on pw_secret so that the server, which
+   stores reg_secret, does not learn it: the server would have to
+   recover pw_secret, which requires an offline guessing attack on the
+   password through the KSF, as for a compromised verifier
+   (Section 8.3).  It depends on reg_secret so that pw_secret alone,
+   e.g., as cached by a client in place of PRS (Section 4.1.1), does not
+   reveal it, and so that a new registration with the same password and
+   salt yields a new export key.  A network attacker learns reg_secret
+   only by decrypting password confirmation, which requires the session
+   key SK, and therefore a successful online guess or a break of the
+   symmetric PAKE, and it would then still need pw_secret.  The export
+   secret does not make the registration record larger, since the KEM
+   key pair is derived from the same reg_secret.
+
+   The client MUST NOT use the export secret, or any key exported from
+   it, before it has verified client_confirm, which is when password
+   confirmation derives it.
+
+   [[OPEN ISSUE: Update the proof of the PAKE-to-aPAKE transformation to
+   cover the export secret.]]
+
+8.3.  Verifier Compromise
+
+   An attacker that obtains a client's verifier (v, pk, reg_secret) can
+   perform an offline password guessing attack against it, and it can
+   impersonate the server to that client.  This is inherent to augmented
+   PAKEs.  Such an attacker, however, cannot impersonate the client
+   without first recovering the password, which requires pw_secret (or a
+   decapsulation key for this pk).  An attacker that knows v but not
+   both pk and reg_secret can complete the symmetric PAKE, but it cannot
+   pass password confirmation in either role: computing client_confirm
+   requires encapsulating to the key pair that the client derives, which
+   requires pk and reg_secret, and computing server_confirm requires
+   pw_secret.  Since an attacker that knows v can send the client
+   ciphertexts of its choice, the KEM must be IND-CCA secure
+   (Section 3.1).
+
+8.4.  Timing Attacks on Password Confirmation
+
+   The PAKE-to-aPAKE transformation (Section 4) faces a timing issue
+   similar to the one that OQUAKE addresses (Section 9.5 of [OQUAKE]).
+   The client derives its KEM key pair from pw_secret, which is derived
+   from the password, and for the ML-KEM-based KEMs in this document,
+   both key derivation and decapsulation expand a matrix derived from
+   the resulting KEM seed using variable-time rejection sampling.  If
+   the KEM seed depended only on public information and the password,
+   then an attacker that measures this time could perform an offline
+   password guessing attack.  The PAKE-to-aPAKE transformation therefore
+   derives the key pair from pw_secret and reg_secret, a secret random
+   part of the verifier that the server sends to the client.  To ensure
+   that the attacker does not observe reg_secret, it is encrypted with a
+   key derived from the symmetric PAKE's session key (Section 4.2).  An
+   attacker that does not hold the verifier does not know reg_secret and
+   cannot relate the timing to a password guess.  Note that an attacker
+   that knows v can make the client use a reg_secret of its choice, but
+   such an attacker can already perform an offline password guessing
+   attack against v.
+
+8.5.  Maturity of the Analysis
+
+   [[EDITOR'S NOTE: remove in the final version of this document]]
+
+   The asymmetric PAKE compilers [Gu24] [LLH24] that are closely related
+   to the transformation in Section 4 were published in 2024, and the
+   security analysis of the transformation [VJWYMS25] is similarly new.
+   The analysis needs to be updated for the export secret (Section 8.2)
+   and for the password confirmation in this document (Appendix A).
+
+9.  IANA Considerations
+
+   This document has no IANA actions.
+
+10.  References
+
+10.1.  Normative References
+
+   [ARGON2]   Biryukov, A., Dinu, D., Khovratovich, D., and S.
+              Josefsson, "Argon2 Memory-Hard Function for Password
+              Hashing and Proof-of-Work Applications", RFC 9106,
+              DOI 10.17487/RFC9106, September 2021,
+              <https://www.rfc-editor.org/rfc/rfc9106>.
+
+   [FIPS203]  National Institute of Standards and Technology (NIST),
+              "Module-Lattice-Based Key-Encapsulation Mechanism
+              Standard", August 2024,
+              <https://csrc.nist.gov/pubs/fips/203/final>.
+
+   [OQUAKE]   Vos, J., Jarecki, S., and C. A. Wood, "OQUAKE: A Post-
+              Quantum Password-Authenticated Key Exchange", Work in
+              Progress, Internet-Draft, draft-vos-cfrg-oquake,
+              <https://datatracker.ietf.org/doc/draft-vos-cfrg-oquake/>.
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+10.2.  Informative References
+
+   [CPACEOQUAKE]
+              Vos, J., Jarecki, S., and C. A. Wood, "CPaceOQUAKE and
+              CPaceOQUAKE+: Hybrid Post-Quantum Password-Authenticated
+              Key Exchange", Work in Progress, Internet-Draft, draft-
+              vos-cfrg-cpaceoquake, <https://datatracker.ietf.org/doc/
+              draft-vos-cfrg-cpaceoquake/>.
+
+   [Gu24]     Gu, Y., "New Paradigms For Efficient Password
+              Authentication Protocols", n.d.,
+              <https://www.escholarship.org/uc/item/7qm0220s>.
+
+   [LLH24]    Lyu, Y., Liu, S., and S. Han, "Efficient Asymmetric PAKE
+              Compiler from KEM and AE", n.d.,
+              <https://eprint.iacr.org/2024/1400>.
+
+   [OPAQUE]   Bourdrez, D., Krawczyk, H., Lewi, K., and C. A. Wood, "The
+              OPAQUE Augmented PAKE Protocol", Work in Progress,
+              Internet-Draft, draft-irtf-cfrg-opaque-18, 21 November
+              2024, <https://datatracker.ietf.org/doc/html/draft-irtf-
+              cfrg-opaque-18>.
+
+   [RFC8446]  Rescorla, E., "The Transport Layer Security (TLS) Protocol
+              Version 1.3", RFC 8446, DOI 10.17487/RFC8446, August 2018,
+              <https://www.rfc-editor.org/rfc/rfc8446>.
+
+   [SPAKE2PLUS]
+              Taubert, T. and C. A. Wood, "SPAKE2+, an Augmented
+              Password-Authenticated Key Exchange (PAKE) Protocol",
+              RFC 9383, DOI 10.17487/RFC9383, September 2023,
+              <https://www.rfc-editor.org/rfc/rfc9383>.
+
+   [VJWYMS25] Vos, J., Jarecki, S., Wood, C. A., Yun, C., Myers, S., and
+              Y. Sierra, "A Hybrid Asymmetric Password-Authenticated Key
+              Exchange in the Random Oracle Model", n.d.,
+              <https://eprint.iacr.org/2025/1343>.
+
+Appendix A.  Deriving parameters
+
+   This appendix uses the method, conventions, and ML-KEM cost estimates
+   of Appendix A of [OQUAKE].  In addition, the following values count
+   the attacker's queries:
+
+   *  q_pb: the number of KSF evaluations.
+
+   *  q_KDF: the number of KDF queries.
+
+   In addition to the terms of the symmetric PAKE (Appendix A.2 of
+   [OQUAKE]), Theorem 3 of [VJWYMS25] bounds the PAKE-to-aPAKE
+   transformation with the following terms.  Together, these terms
+   require Nv >= 32, Nkc >= 32, and Nx >= 32 for the KDF.
+
+   *  KEM security: the IND-CCA advantage of the KEM has a factor q_ses,
+      which counts positions for a challenge instance, so we tighten
+      this term.  The KEM then needs b >= 128.  ML-KEM-768 and ML-
+      KEM-1024 achieve this against both classical and quantum
+      attackers.  The IND-CCA advantage also covers decryption failures.
+
+   *  Verifier collisions: q_pb^2 / 2^(8 * Nv + 1) requires Nv >= 32.
+      Collision finding does not get a quantum speed-up.
+
+   *  KSF input collisions: collisions between the KSF inputs computed
+      in GenVerifierMaterial occur with probability q_KDF^2 / 2^(8 * Nx
+      + 1), which requires Nx >= 32.  Theorem 3 of [VJWYMS25] does not
+      have this term, but we include it because GenVerifierMaterial
+      compresses PRS, U, and S with the KDF before the KSF.  As for the
+      verifier, collision finding does not get a quantum speed-up.
+
+   *  Confirmation value collisions: collisions between confirmation
+      values occur with probability t^2 / 2^(8 * Nkc), which requires
+      Nkc >= 32.  Theorem 3 of [VJWYMS25] does not have this term, but
+      we include it as for the tag h in OQUAKE.
+
+   *  Guessing: guessing v or a confirmation value contributes q_ses /
+      2^(8 * Nv - 2) and q_ses / 2^(8 * Nkc - 2), which require Nv >= 16
+      and Nkc >= 16 to achieve a security level of 128.
+
+   *  Secret reg_secret: an attacker that does not hold the verifier
+      would have to guess reg_secret to relate the timing of the
+      client's key derivation to a password guess (Section 8.4).  This
+      is a search for a target value, so a 32-byte reg_secret achieves a
+      security level of 128 against all attackers.
+
+   [[EDITOR'S NOTE: The proof of this bound needs to be updated for the
+   password confirmation in this document, which derives client_confirm
+   from the encapsulated key, and derives the KEM key pair from
+   pw_secret and reg_secret.]]
+
+Appendix B.  Message Encodings
+
+   This appendix specifies the byte-level encoding of the messages that
+   OQUAKE+ adds to OQUAKE.  The rules in Appendix B of [OQUAKE] on
+   parsing messages, and on specifications that define their own
+   framing, apply to these messages as well.  The requirements on such
+   specifications (Appendix C of [OQUAKE]) hold for the fields enc_c,
+   client_confirm, and server_confirm as they do for the fields of
+   OQUAKE.
+
+B.1.  Password Confirmation Message Encoding
+
+   The password confirmation challenge (enc_c, client_confirm), produced
+   by PC.Challenge and consumed by PC.Respond (Section 4.2), is encoded
+   as:
+
+   challenge = enc_c || client_confirm
+
+   where enc_c has Nct + 32 bytes (the KEM ciphertext length plus the
+   length of reg_secret) and client_confirm has Nkc bytes.  On receipt,
+   enc_c = challenge[0 : Nct + 32] and client_confirm = challenge[Nct +
+   32 :].  The password confirmation response is the server_confirm
+   value, a byte string of Nkc bytes.
+
+B.2.  OQUAKE+ Message Encoding
+
+   The OQUAKE+ initiator message is an OQUAKE initiator message.
+
+   The OQUAKE+ responder message (oquake_resp, challenge), produced by
+   OQUAKE+.Respond and consumed by OQUAKE+.Finish (Section 5), is
+   encoded as:
+
+   resp_msg = oquake_resp || challenge
+
+   where oquake_resp is an OQUAKE responder message of BUA-sKEM.Nct +
+   Nkc bytes and challenge is a password confirmation challenge.  On
+   receipt, oquake_resp = resp_msg[0 : BUA-sKEM.Nct + Nkc] and challenge
+   = resp_msg[BUA-sKEM.Nct + Nkc :].
+
+   The OQUAKE+ response message is a password confirmation response.
+
+B.3.  Registration Message Encoding
+
+   The registration message described in Section 4, carrying the
+   client's salt, verifier (v, pk, reg_secret), and identifiers, is
+   encoded as:
+
+   reg_msg = salt || v || pk || reg_secret ||
+             lv_encode(U) || lv_encode(S)
+
+   where salt has 32 bytes, v has Nv bytes, pk has KEM.Npk bytes, and
+   reg_secret has 32 bytes.  On receipt, the fields are recovered as
+   salt = reg_msg[0 : 32], v = reg_msg[32 : 32 + Nv], pk = reg_msg[32 +
+   Nv : 32 + Nv + KEM.Npk], reg_secret = reg_msg[32 + Nv + KEM.Npk : 64
+   + Nv + KEM.Npk], and the identifiers by successive lv_decode calls
+   over the remainder.
+
+Appendix C.  Test Vectors
+
+   This section contains a test vector for the first configuration in
+   Section 6.  In addition to the labels defined in Appendix D of
+   [OQUAKE], it uses the following labels for randomness:
+
+   *  reg_secret: the value sampled in GenVerifier
+
+   *  kem_encaps_m: the randomness m of KEM.Encaps in PC.Challenge
+
+   It uses the following labels for intermediate values:
+
+   *  ksf_input, v, pw_secret, and pk: the values in GenVerifierMaterial
+      and GenVerifier
+
+   *  pc_k: the KEM shared secret in password confirmation
+
+   It also lists the export secret export_secret, and the 32-byte
+   output, listed as export, of Export with the inputs export_label and
+   export_context.  The message reg_msg is the registration message
+   (Appendix B.3).
+
+   This test vector uses the configuration oquakeplus-
+   mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4.
+
+   # Inputs
+   PRS: 70617373776f7264
+   salt:
+   6c028b8b7bdd75fe0aa1b4c7a5c9e03802808cbfd43b95dadfd1658060a0fc22
+   U: 636c69656e74
+   S: 736572766572
+   aad: 616164
+   public_context: 0006636c69656e7400067365727665720000
+   export_label: 6578706f7274206c6162656c
+   export_context: 6578706f727420636f6e74657874
+
+   # Randomness
+   reg_secret:
+   fc5c6eb9a1bd74d70531858467329f05ce3081bb536b54216ce2123b52cfcb44
+   keygen_seed:
+   4e1bfe2d3831d2d5d73e10769e758d1ee147763e0c3d4538ecdbf95f8149624c
+   43a75e564a38e08ad464dd61eccc9bd8af7558c8638666c6bdd41d6f1f0da320
+   kemeleon_m:
+   4672013058446550119529239705181790389596
+   5055168649806459081513602070468617375654
+   3509785964109684085466778456230976611328
+   5799619544937018813119101706066485391594
+   oquake_r:
+   d49db86692c71beb16bc8ea62b8580155c78a195cf82612c6a61307374caac1b
+   caae5d8bab4d6e0d0393ab071873fc43925cc7cfd68a60748d4df1290cb9dfc4
+   encaps_m:
+   011d3ad7d4c363dff8477d269049c8f639716d142e74931f89d2e8bd49056fc7
+   kem_encaps_m:
+   5ac68e184a06288cdba5f5c69444ff0e3494e40057b54b7d43458209dd256336
+
+   # Intermediate values
+   ksf_input:
+   c0ddf02621c256d0bdd22eb81fc2990cdc194da6756ef9ee35a028eae8c118de
+   v: 4654af772340db0ee1d4ee01999d5f060dfec9c538b747d002c83a12db7e80f0
+   pw_secret:
+   90a51be230fcb034a8b4293806d0f2c7420764684cf70f4b979103fb8cd16ac8
+   pk:
+   e84006bb693564062d827a851fc62378e42cff0482293a1223c00cc5cc4c2c44
+   19bae96e1466b2e3413519dc2c1edc9dd90537fb8ac6e449aaeeb65d7841828d
+   22ba5ba2a4a8a23e36d5c586628105a28d99cb5f04f23bace04fdee73ecd119a
+   197936bd963d6e889309743d4c703efb62b8d4c91c8a29a76d805d90aa7ed805
+   7ebb8c2ce9666b6b4372b359c39c269e5f8752e9c59b9fe12bbe601ae099800f
+   f24e705cbdae16cd27603ddd49000190a01cdcc94d60bcbf824e2553230e6085
+   16439c3bf4a671127e44a84f32bb04428644c925902f70baa7631187d4662f39
+   95df4b5641d4c028893346888caa381336fa4de540b099bc7efa13bbd6ab8275
+   dcc1609c7c7d058c2c62a89ee7053ac4c57004164169aedf4899462a29145b56
+   ae03878b8c2e62abb9489717746577370877f573011a4479abd68d1152c2ee1c
+   149b4129ba7492d6dc99c3e26214b0978763660ae508bcd2a06d0c9d47da9447
+   a29db09a904b34a52b2b6394b415e4375dcc562ffc53b94bd426e5b44ad6f786
+   56903b11d281d4914edd57c7a198491d309b8897137a1a65f1f97f6de80803fb
+   a5c58aa099b22a93e92a34321a86fa033ae65776f4bbc5125e22076e71d60790
+   426c4907ac71b0102f084631514d350108c35b626b8987e5608cc438aa18978a
+   1590a612f8cc369c09fa961f68e6692999c639c54233359e8b58af11f4b5b8f0
+   4a4f983b4aeba19fc32eaf0763fc6c989c81614b97a7f7d51442282e6b529aea
+   83ce7b7c051f476e1ef16ce150832466be7b68793101badaa61e57ecb7c9964a
+   86a26e821b350a8193db283e3507af0de47181c81df43c75a29517075762fd9c
+   ad53d76ef4f84af9d1a6575975f46976d18c061cca268bd43c6af59f91f4b8fd
+   7c2cadb80b6a64cd4018591a90784b258591a44339672e7a5c41f3020f617c98
+   582091b811717ad48828a9459590b7a29ba7ba41ac5ae21d377457ff4a3f1de6
+   160acb8eceaa02d4141c55d57c3aba8ec9550eebbbba61f53895a1b276bc3a25
+   8ac603c364f2719ee5f3b3ab94176f6ac516595217e2761f43437830a37c9039
+   d4a70603f0a03fd6776f85139147afe048a60a852f21a12f78d54fbbfb89877b
+   6f170613e7d6983f708ddb9a2ee0c4997335265828127a029d259bccaa900a31
+   4c697f6798ada59daa14b0e8fa99e2e00f40294460c9cc08868f700abf4bd7a2
+   0bb09a6545572a195eb6a368de75cad1eca6f38492b9b9a0a602774e241e3811
+   1a8d702197578567e42a475311aa07b38aa6cd4adc301cb14c60d2bfbc7a78a7
+   90cba8b8956ae19b4721bd8bb141f04566c417794548a8ce6975cf777de7100c
+   4cd013e271a984c15d72512a8c03d0bf5a8ccf1b311d2918a08a8a5f6b24cc6b
+   6ed3421dfaa4c92ea217c8098a81f323a6803e0dc87d1e4bc92dc22ec363826c
+   b9252c352c3d734decd8a98378b4e2c5b60b57c64a26a358f96f2f0631fda2c3
+   03d90b14c10278d49096cc300823855469c514e88a52ab998e140daa653c3140
+   042c824a21eb1464975105f96d4224ba514764cc048f724c67d6a75715479f68
+   6b529233b9bccb1a8094a4e3a65c8de919cf798c0f032bb73bc966173afefa2e
+   f0c467a0e3800c89116459ad3a7941bc2614a79c0cfe966b97648c325981eb7a
+   1a2d404d2f103c1f92c379a3235c36724d884d44539fe4a05666db57f9c4135c
+   ac854f967edf2432d9e023e266601706781f6a2bc0b90e2aa2b643fac21b723a
+   f8cb37cf5b2a226024b51219f4956f65513b93418f42c4c5461b97e1da4deffc
+   67e245a8388981be7901cf92309999bb5f20208644b6844ba440e62e2204751b
+   6472018347d10a8cc4e01b6023a75310142a562b1e94cc34e178a9932bf52970
+   81d4b098a89b9e074b6ddb310b7746f6b21db8450c9b19c4f63bacaae1c696eb
+   390a384d32e19e13529eacd7b1b5914082ca5df343affc89b3ee468575da2a48
+   aa2d9af81327a99f1d2cc61ba261a8f17a857245808a46491569f7aa6a6c3ca1
+   3dd1b4b660b38b0418da2870acc1544791a0dff362a63c96033244df212af9d1
+   b3d6dbba64c85e4c55a9332c4c3249472a16a2118086ddd05840150c2bb9bfdd
+   0865fdc908e1ec83fcf5bb450a8fd9b552b67424304428fa0802d3fb3c1eb645
+   2fb1643d137fa5a3f9bc959f87021bc4c068a85434c60f391e4f0d3485810c95
+   oquake_upk:
+   9f85a6d54da2b29bc440f2e8df0ea38b87673f2ab77775c64666a1e752f5ed72
+   c25748e630aa1b1372530ae725b30a4a4f8cc9acc0552d2a872a94277b7fdf40
+   68c5a2238abf1cea6f5d7dc7c470abbc586a2a65a9de6a6e11272721984d6571
+   ea943e59762d748b331a6b4b521d03acf902a0cd3e01f044be53875810e5f12e
+   ff50c61970820feab86593f4b17749123b442a67cbda9a125796b6c781dc2981
+   9dfe1f30023eb7f9520571605e9f81eefa7eeda12e61e44b0ee6c4b462d2479f
+   d380917a002c81656cd9688e04b01455587c3536087db877fd78e651781dae36
+   521376965ea3b460d32fdce6939feca03dbb8035ba5424e1cc1f8331019559e0
+   d2149c255940a00e7863228dbd8fea7aa8056093eff7b873e9a82f82d776b73a
+   8c51c4a1a8a040083e6311dfde870cf437d0a51a684f6e69aaed15aa1685322e
+   95bf989420a5e78985aa86ae51ee832c1f00bb9e4a796fd05efe756b34d91137
+   c307c13148134daa88291e6f8e00fb2d6a4e8aad2de22c87afc6dd3ba015954e
+   1ea1aaffd350934c41a83e20de26fa8b7a27e13b5b6260981b3a4af5a1d337e3
+   5dd235f9c847d137cd6a4339b60fdb565927a2c1bfa1f383f38752cd2b3dfce8
+   b60746004cfa18f7b52afa8368c49421aa877f088e12623caeb7acc5d2182a0a
+   3dc9a47c958d368947a64e121b73611acddbe3e3022665baa4f9ccba362311f5
+   f9bf4a20cf217b1aa2959cb9e9934e3b963f5ce0592cb6b3d85a6052247dccfa
+   4e0150d862a3c69e7101cdc4a845e97212b8490a8940caccf11c18cbd255b056
+   89431bdb5a8334af3176d61d8ef3ffae8279bd340af873de8434db3e5e40f756
+   8aa534757f8f2cfc2fb7127044d56e93811392895b28431aa6e07f645bc97c6b
+   bcb2ecb2e935b4b96798af18d1472b2b7ea718a6c9766217b96f2665ca888a82
+   042ddaa60d550e89ef249da9173bf408fc8559211bc23c12ef1d53b2886a54be
+   bb8ed8332f2dd8c4cea6009187168bd386d673c8a5a92c8fcfc12be74b4f82af
+   a5e622564748fdcf949306b52c40edf570455cb5d10fc9cebef7c4f93959e06c
+   37767cd18943ae3068b815b0659f1c579c05fee71b6ed763fc31787ab9c0378d
+   0254bdb1c05e2c5556c5ba1bd16ab3a4ea1878fa6f61275d18db35c1e2da2bc8
+   025d71e711f6a83bd5c3f272abd487815bb26aeeb811a5771442be7794365eb9
+   8ad2c83555f4cbe84026fd40d8adfedbaf310a118b717954b8a3bfb5c98ff5cd
+   12102be4efc230ccdea8b1e35ebc42433b3243d1298f24d9010b638db8ac38df
+   96350387e58a2dfbdf21f7000f0b400fb2bc984bd1433833f016a0056d5bd855
+   2013ce8a7c7db83437abb384c00b624a90cbb3585c24bc698fce85d533083b83
+   7bbe37327164bf2eb3a3bf473939c788027cdda63ffd84f1a12525349952b3ea
+   954cef805a7683343a3b66bd909c82e2207c6772c172e8fde2dc5562fe04bfbe
+   f864901a01839ed6a34948c6843a14525b28247750ae048ec454f228a8cc6487
+   0bc7960a44cbe5fe84ec215db6f275df1add673b12213772f55c3213dc20175c
+   00cf513dd2333953d7d6c5209b0244fd7134c3581e07ac27c784c7df3b3e1fd4
+   4bd93283ae85ce96a2355ca7e35b6980582b3fab6ef0ee41a8d82c96d6975199
+   b25808636f75cae80e588cd694498e3d7911ba5fbe8ad143a592934d03eb72c4
+   aca175d92de99a1d80fce79c06fbb662a41cbe05c46665905495f4433ee69cf6
+   4e3d96ebf37eb130bd17bab3a9b8eafacea59a3185a969b565a0a5e650955216
+   afd74c9e602454e5aa312fbb604e9ce5dc02c61df11b8160dacef28d93552977
+   210e851c8876dc079277ba5ea48e4202866e7cf107144c504c3703f4e4caec99
+   cce2c6e6ed0f265b4bbe7e39393a5da5cf64cc20b26783634e2e17e5d1e23ca2
+   0a061ad1e33fb449499ab8e5a06e98539dd56e149d9baa843f05b1dc92c02a3a
+   eb1e75005fe5e4663be2159a74fae6b5b5997954c86e27a4f9a410af389a475f
+   41d8c2779c8cfa9a7b2056f5aef35bc30ecb7011b12615b23e62efac9be07ad5
+   b0cbd5b0373c428a20ed08f52e820b037b86a4fcc01e2befac6c841437e7f74f
+   934319ce02461c93a55373eabde55b4307ec7e737e5bb2024144c3f553926a83
+   152c6f757e4543e507f920d6337c1306c03edfe698ee12ba0df3deb685fa1e75
+   c3f971887b27d2d7f4ee1e5112507c618f5e4e982a4dad791047002e
+   oquake_k:
+   9d0d02b549278ac80ee1f88bbc28b5adf5c9cf50ebb05542baada06647c46e5a
+   oquake_key:
+   b0afbb1d3b2d71722757ee155bc04352e1914429ed2a4a6137c32999f6f2d97c
+   oquake_th:
+   47b0d44c4f614119a662e7998eb4240d440b663ab6828869167de24afc4bfed8
+   pc_k:
+   23b2fe7e89cd046e4fa2fe5882beac2a0be52d9fc1627dd1cc5263f9b35028ed
+
+   # Messages
+   reg_msg:
+   6c028b8b7bdd75fe0aa1b4c7a5c9e03802808cbfd43b95dadfd1658060a0fc22
+   4654af772340db0ee1d4ee01999d5f060dfec9c538b747d002c83a12db7e80f0
+   e84006bb693564062d827a851fc62378e42cff0482293a1223c00cc5cc4c2c44
+   19bae96e1466b2e3413519dc2c1edc9dd90537fb8ac6e449aaeeb65d7841828d
+   22ba5ba2a4a8a23e36d5c586628105a28d99cb5f04f23bace04fdee73ecd119a
+   197936bd963d6e889309743d4c703efb62b8d4c91c8a29a76d805d90aa7ed805
+   7ebb8c2ce9666b6b4372b359c39c269e5f8752e9c59b9fe12bbe601ae099800f
+   f24e705cbdae16cd27603ddd49000190a01cdcc94d60bcbf824e2553230e6085
+   16439c3bf4a671127e44a84f32bb04428644c925902f70baa7631187d4662f39
+   95df4b5641d4c028893346888caa381336fa4de540b099bc7efa13bbd6ab8275
+   dcc1609c7c7d058c2c62a89ee7053ac4c57004164169aedf4899462a29145b56
+   ae03878b8c2e62abb9489717746577370877f573011a4479abd68d1152c2ee1c
+   149b4129ba7492d6dc99c3e26214b0978763660ae508bcd2a06d0c9d47da9447
+   a29db09a904b34a52b2b6394b415e4375dcc562ffc53b94bd426e5b44ad6f786
+   56903b11d281d4914edd57c7a198491d309b8897137a1a65f1f97f6de80803fb
+   a5c58aa099b22a93e92a34321a86fa033ae65776f4bbc5125e22076e71d60790
+   426c4907ac71b0102f084631514d350108c35b626b8987e5608cc438aa18978a
+   1590a612f8cc369c09fa961f68e6692999c639c54233359e8b58af11f4b5b8f0
+   4a4f983b4aeba19fc32eaf0763fc6c989c81614b97a7f7d51442282e6b529aea
+   83ce7b7c051f476e1ef16ce150832466be7b68793101badaa61e57ecb7c9964a
+   86a26e821b350a8193db283e3507af0de47181c81df43c75a29517075762fd9c
+   ad53d76ef4f84af9d1a6575975f46976d18c061cca268bd43c6af59f91f4b8fd
+   7c2cadb80b6a64cd4018591a90784b258591a44339672e7a5c41f3020f617c98
+   582091b811717ad48828a9459590b7a29ba7ba41ac5ae21d377457ff4a3f1de6
+   160acb8eceaa02d4141c55d57c3aba8ec9550eebbbba61f53895a1b276bc3a25
+   8ac603c364f2719ee5f3b3ab94176f6ac516595217e2761f43437830a37c9039
+   d4a70603f0a03fd6776f85139147afe048a60a852f21a12f78d54fbbfb89877b
+   6f170613e7d6983f708ddb9a2ee0c4997335265828127a029d259bccaa900a31
+   4c697f6798ada59daa14b0e8fa99e2e00f40294460c9cc08868f700abf4bd7a2
+   0bb09a6545572a195eb6a368de75cad1eca6f38492b9b9a0a602774e241e3811
+   1a8d702197578567e42a475311aa07b38aa6cd4adc301cb14c60d2bfbc7a78a7
+   90cba8b8956ae19b4721bd8bb141f04566c417794548a8ce6975cf777de7100c
+   4cd013e271a984c15d72512a8c03d0bf5a8ccf1b311d2918a08a8a5f6b24cc6b
+   6ed3421dfaa4c92ea217c8098a81f323a6803e0dc87d1e4bc92dc22ec363826c
+   b9252c352c3d734decd8a98378b4e2c5b60b57c64a26a358f96f2f0631fda2c3
+   03d90b14c10278d49096cc300823855469c514e88a52ab998e140daa653c3140
+   042c824a21eb1464975105f96d4224ba514764cc048f724c67d6a75715479f68
+   6b529233b9bccb1a8094a4e3a65c8de919cf798c0f032bb73bc966173afefa2e
+   f0c467a0e3800c89116459ad3a7941bc2614a79c0cfe966b97648c325981eb7a
+   1a2d404d2f103c1f92c379a3235c36724d884d44539fe4a05666db57f9c4135c
+   ac854f967edf2432d9e023e266601706781f6a2bc0b90e2aa2b643fac21b723a
+   f8cb37cf5b2a226024b51219f4956f65513b93418f42c4c5461b97e1da4deffc
+   67e245a8388981be7901cf92309999bb5f20208644b6844ba440e62e2204751b
+   6472018347d10a8cc4e01b6023a75310142a562b1e94cc34e178a9932bf52970
+   81d4b098a89b9e074b6ddb310b7746f6b21db8450c9b19c4f63bacaae1c696eb
+   390a384d32e19e13529eacd7b1b5914082ca5df343affc89b3ee468575da2a48
+   aa2d9af81327a99f1d2cc61ba261a8f17a857245808a46491569f7aa6a6c3ca1
+   3dd1b4b660b38b0418da2870acc1544791a0dff362a63c96033244df212af9d1
+   b3d6dbba64c85e4c55a9332c4c3249472a16a2118086ddd05840150c2bb9bfdd
+   0865fdc908e1ec83fcf5bb450a8fd9b552b67424304428fa0802d3fb3c1eb645
+   2fb1643d137fa5a3f9bc959f87021bc4c068a85434c60f391e4f0d3485810c95
+   fc5c6eb9a1bd74d70531858467329f05ce3081bb536b54216ce2123b52cfcb44
+   0006636c69656e740006736572766572
+   msg1:
+   6f81fd2dd1c430312d4cbef5aa5df017686f74a25a7ce8b21b5af9e898164f0c
+   285565b76164a6e3d2f9d1fae39f71dfc3a7f0c526fc4c8605a5b9d898d44fa1
+   c77a67b13be54b79fabf1f35557d867724d5849771dcb26877f11ba228cfdc9b
+   296028ba8bbf337300b807e1de9638465c31fbd12f7520948a9035d6d7a455ab
+   ae67de61ce124ad4649c95a322ce93d5804034cfcea77864a54ed3b497ec51ef
+   bd86fa0deabcefad4ad3f1fc322105b81ca6b5bb0755530c5f80c7c4f5cdb8fa
+   414f303b2e704f7ed5de2622be569aaa11e4b2401a4764034657ff7564d1d896
+   5bef3e35180f43713a1c26465d099904098f8d2a7fd755ffd9b747244740e3cc
+   a24cf174c54ecd18713023351fc15968fdb2d6e2accf566e46c617acdd7b1d98
+   ccb38898a3d40688341251cf2a461f9d30d2270a684d65e520297b4d5f744343
+   63a132633c575dd7f87bfdc42c1dc34481172c66378a9e3aadd7ad86e148d47b
+   aa974fe16b29dbd52ebc1246adbd472b9e70ec0ecaf091482a4ebd50f15c0b1a
+   59cb140af37cdeaf64170a0a35742deecaa2bf8440deaa65ae59e885fcce3ee6
+   9a3090e31743d1fbb9bd357929819ca923f3384f14122ed34ca636a4af8f8102
+   bc6742bdf680be9494ad2a08702b5447231f1c148e8cf8533f41b089f0eecf0b
+   57dd2f2bc605ab5e7ee8febbff42ac92d6fb09662c22b07460d0f443f14eca5d
+   053969937e4584e0d6b82e3321f427c98eb69d9920bc04f1193ba4805dec9caa
+   ba3a2875d3a0f372494cd894a66791e113a266a5701d176860507f2fd3578eb5
+   936b1ebddfc1a51d4de1b1be4dc58190caa0a136bae34dfc66cd56da81352f5d
+   b84d3d83f2fbd91c4781348fdaeec0b988b710391e5f60f33a0c2418cf05a55c
+   394d2af8fe6c8eea85f11af73475fa9b64d26a0a476f88a40264302612421973
+   2ed51861ce6fe4b80c2d4ec7f47462314d1e0fd1ffe646a9216b9f2a2d0ffe08
+   47196e2be180702bd4a8803c5f881179214921b8ec1df72fd6978ff845d7133e
+   d67e24af4d6c8f3a06e4ffacfd3a2faccc1037bc676e95f9577142aef479428c
+   2a2b5d30023738ad8f6a0fd97621d407e3cca3ab45b96d13c64b414c8f0044ae
+   6a480e0c13801b82af9a0d21bbc5da1f067432e97b7acfbc84884464f30be1b6
+   47718fe5847a82e037ae82eb12590a82e80117c9f996e3712ca986d87a8cbf5e
+   9054529c6f395840b867b7103546e53a72dafef17f2f2670e8cf1bc96949a405
+   b67111bfdb7ab76f257dca0e0e65a9f33da9459ade8b630d021e835d9914bb93
+   c2fd44b571efec8884119f80eac231a5fee2b7af1c56a9a35bf25ecb2d67f564
+   d31cb0e2efbd9743206fb8d2734eafc9de5eee6bdc43f9ca8a50fb217c26c23f
+   38179080b66cebdf384edf343454dfbb9aceeed35fdc0d01507e0b8732d57ccc
+   56110f608f3a3329e1162c5c16ed415b86ad7172ffb78ec244ec7f70f0e5f7c4
+   d89af8b5d7fa19acb476d1f82e638b93ae78170296c95e94e452bac33648a640
+   f307e516ac3d149c994519dc390ab493733fa0bdce1703f14e06cc39f449b0e2
+   5d2725cb4ce4934699e2d754f0ac92ecb2ee98ccb458534f5f7bcd59ddcccc34
+   14b82cef98151e31946d1f90f9eeb38d52778d40efdbdd1ba2d5fa3d28bd94c0
+   f348718ce27d7e3a450250cc23c94913a969939643342839f6750b52685b1f1b
+   108650cfb27df6c56edb53934a103ce2f2f298c936f1d6664eb8b614e8296a08
+   1c2ff45d4888c33dbc309c6a342e3e8744cef998c7e83b871f8b9fae8614ec95
+   4bbb214d6de08dbb9afb2db7a40d6b556adf442d92a1b96f31597486fdb0b7d6
+   2c7a7736099929edfb70c42e1e14cd53f3d9bf7810f061c386f448d55161902a
+   48dab32243f2f27391e7ac07d83614ac2eaeed6158ae2189822b03b834080daf
+   b328ff92e95c5f681add8af61b4ee0dfe4328a2a892e4286c8b056183c45389a
+   d55b3c8cccffe56d48004b53fff914c4df29ade2280397cb462fa6aa4a1df015
+   6ac504f6f70069d297687de67becab1a57573af900e7d1112c0184d86be321c3
+   2553fa52da2eea26e756e9cb5db35e26893b68dea8fb1b1f434d87eecb116b61
+   c02cb4535cb6b73b112a15c13a35766c59a7a2af66a9c6a057c6a6f809c29103
+   ff78d002e8650372ed53406cdb2171dfdc95ef3f1d50e03d97322a079a8f6f5d
+   aedf651da72eddbee321df0c16490196dc319036859ee19e56ef282752cada8c
+   1b3304ffc9fb0645c913f8fddb460837997e62f67d8993a5b877f15485fa1e75
+   c3f971887b27d2d7f4ee1e5112507c618f5e4e982a4dad791047002e
+   msg2:
+   66edf8aa96c57128d7c99a5e6de1c93f519ad92e57dc09812066ab230bc79fbe
+   822c742c96fba2e3c304a02f5583f58bc0a8caa3d58b1ebb93fff14f006ca81b
+   6786dd7911449f5cd2406ae65884e812ba2ef08f6a348b3c14733fda10c747c6
+   6dd088519735ef6b36166469cfb6c708486b42b31c23a726026decf1f52dab00
+   2c94e453d0668e2a968bcdc42b4d1f8b3c9e0d45d53474d0e4f3fb118fb68e6c
+   21eac273e08af0c0c821d221c52b3145c1b896e5da14566e22584748fd777c0c
+   0ba841912877ad842cb399b386b03981c8967ea807bf229e9fd74aa70f4223bc
+   da23fee1a7962fb17031165b79f3ca6581232f1256242ce92734f5ea199447e6
+   ce4fc72a28a5f4af27b898bc5f18c8376d36abf2b4f21d4b37aadbd0408472c6
+   267fec3237bf02a64beedfb59d270bbfbd4f28d9f78b48cd1198048a5c690a7f
+   7f906d5ee8f48617b42b8069512dcc3d9ec3fb4e37fc816c228af278690ab490
+   9d170b1ec1ce3b0759d47f115d733a0c88dd33906d55f04b3fd1d110758ca27d
+   d83fad72085f65c90c147b26ce057c3f59b279f46a86d8bff9f5e8407da87a0a
+   832d78111b7de3f337e755e05d4ab85c23bfaf08a9b2fa32ace4675eb8300238
+   6f3dbb695db0f59e5b08fa9a772ba25c1b9ccb7903acc73554ea784f5f4902e3
+   019bcb0f8098e30d620dba77851c0af298b5e33b1c4f125ce4d6bd281b54cdf3
+   8ebc4a546663cb3cad298c40fa50a7db18f06e59a1546a4337913655457c9a8f
+   358c7531447fc1c6c1f40a43fb5d65fb18ecd191dd270ba0b3842ede430370b4
+   90c4de0b83119547679e93c611656a9336442bcf541a1cb971a0f164425d5c18
+   583e1d1f8935edc20204178e0a5a13f1aaf76f2d217240df579f3d4e63ae3455
+   d02ba1c78fb229776062a005ce52c4c3a010bd4dc1e70c879189a229fce926f3
+   b3f3cccc7a4854aa210b6377c1d07bd30b2163ef69ba37fa975c7d20ecd9a17f
+   acd30a379afcb95484d4fed4d96e3e9f09a320e0d66726c96a473861fabe41c7
+   a84b559cfab4a6954bce400ac70f209cbe14abf9630a53470aa35f12b062f860
+   d01b517169c5c643f7f624251df4888534d174144a0e497d164a2d6adb05d03f
+   61f93c4cb26dcc9fb95fbb66d29ca84b280020afe9d9a313fdabdad847b6477d
+   f188049dfcc09919c832317bdec331ed11b157373df14a4ab8409615ffc488fd
+   4fcc00c8a342a2cc44cf3137efd9145af8559302930e84c9019939bd4fb0b972
+   adb622fdfe8b912de49324909e47b6ca445c18641aa477bc616526cc616ecf05
+   79c09053436a00774f35285fe92f5434a827a3638691fb07af6bca1260e98599
+   0e36277c37978a8a346373564a0a90273c9f34a46d4351c6f88edd8437cdb665
+   304f769b57ff76858d0818089df304ab5d835467c3af8905e33eeaeee540809c
+   bf91c48b67f7a174bf36f1d4bf7a42b9bf9e614b463985168c10e83e96984ff7
+   724c50bd5f05a12898e5759661fbf0c85ec5684516964dd3f7fb427a621b6950
+   2c87cfffbeb2b22cd0689f33739929637cfd20d0bbf638366dd7062012555df0
+   ccf2ac4f421c2e1d7e52cbbec7e26865e3d075e7f727ba7f46ec4ec806bc2daa
+   43099918dc6221060e83f921645f0fe106f89c3780ce2af14d403665b951a0da
+   24efdae33b2e89d04065e8c0c0e16f3dd1bfe7b47d943a0d5b9353dd625f25c9
+   82d921cc3d27d3814f6b2c9aef43c9904ad9b968fa9848074254f08839e29509
+   e205c822528dcd7b0c44578e0bfcbf99a30a808d88ba0dd3c2d8a76d4d2d067b
+   a00a320f173323cf490b295480ee0691bd412ff07c58a2015e537b7c9a453c4e
+   26ce702223858a8fc56ae9cd9a784566e0a589cf88f276cefd8394f4628451ea
+   19c5d78ed57b328d226cee9d4d27d50941c1665d95aa950e4705f7d542f429ae
+   ae9cb2445639dc5470b362110b67c41e806843acac0e5974189cba3223b6a17b
+   a655e4996972a1cf5d162084bb65ca2946ab4b7bb7d4e155b174eb839acb8427
+   080880490b56e2de05102ab737dc0f06b755616de66bb0cc8418229e3983814e
+   136addd59cd8bbba40f97fc8f8a3de8c591f10d4fec87ec803fb54c919085d7e
+   496dfd8252c3df2caa0324afcb5e4dc7a9d130491211f17f526e22f253c913e0
+   73102770e88c4c7874d6afe80e27897b6d3378ed11525d73607bb40adbd171c7
+   7c540e5a954fa15016e745dc0ee3537c36c0acf43def8d92129d0f1ffb415eef
+   6b6e89df9fdc81d12bcae4a6cdb1541ab089ad73fec7c4fd941193f2ae94b696
+   d1d3c4a091caa484d1ccd131b1db7d9faa570f420ece3d76a609b6b8ce4ea26b
+   82c93bca4825c150fb8de8f31e5e52d330ab4fd8120781c963ca2eaa73614ff3
+   1bce91c9f68aa3f0c908113781b1555c2297ca9b99aa20c4c675b452d5270830
+   3ba033641e303e5b0160e5c65d53f733336f0556edecd399f9d789a9264db9ac
+   2097da2ddd1d953c25880cec1e4d1c7ffe13442ebdf4a7aa41de33a68efd7a0b
+   1fce6702297b76dac94e212dc06b3f55ea151c95fb9fb7740163f7b5d507ab72
+   077c4da8ec165b73c6531eb739658dedc399979dce0ba888ffed93f2f8a60034
+   7d2d84741db42e163029fd31daeda551676a079d9dcf4b5ab60560ce1b83a9ed
+   ada1c9ed7d3e144ae71b279820933c8451e3ae3f4ac352b53c749a01c3216141
+   27c32866df88267850650020c5033111ed243eb9784f653a10a7e90d1abf4b8c
+   8cf294344b99b064745386804613aee8dab9699b2e07daa8a0a2ff551a9beb2f
+   20e9c21d7273d4a72082cb09493407425136238e7caf433698e59448529eb6e5
+   6bed01fce89ccf9489a84a1b7dedf1e462587278aa4d0c814d38fc4c925be750
+   06cc526fed9fe6bed61ef60c194cf1e88e2e119ce31d35c44dc2e050e58401c4
+   6c4941f7558745853b126fe5b9dcbc5020c54baf7b1d9d30733feeb4025adac0
+   e92745f0cab67d69ff9ff79bc024909894e91f9a1d4d1aab20a1d494b82c507a
+   9226851b047f6d3f8850a976a36e68b4d07061c8b5af3fcfbbe64d1f8e4240ef
+   371c4d8aac81e38cde1c96d2de203f838cb667e60585788b7a114d9c03f36e7b
+   5770665edb3790d1cbb766c695c59f20f8b6179722a327e1721e319ddb6743ea
+   0b6c56505e05887777293e7c2ae417e17acfda00fbf5a6e4871283d99f9e38ec
+   803fe1dc6d33ba126bbdec8bccecfc49e4ebbf10bdfd7515e2423aa4a7b60cd3
+   a575e536f6f04da83f2d346f65d5cd6bdd49f1e89ab6a924ef5ad50fa311677f
+   bca34687558f6329dca7c4cad07ea61c9aa23b592123ad59d8f9b4e3a7ca0142
+   08d6f824048640f484b43402e91554925ce757f57a0136e9576427cefba1580c
+   9ce3dd12f700fdc18a504af822f5263aac232661b60f90fccdcddcd56047bc9f
+   73aceb644a62f5f3acffbcc80081f246d4b515e137f58d33662dd5ec1a475792
+   7fedfc74e76726fb4b0151d27885a34359cd5e725104c4cedc59075d1f897889
+   fbcc32b9aa3ebd44205cd433fab92cd9f8ce16c02021567fa60d9bc0e1e0e9cc
+   e682707a37c8be287d3b59c7733c4ae99b11dc3160f05cb22f4f6db9a1991939
+   d957c1cd6d761db2b9a352ddeb4c6ab6ad7a2eded1268eea3eec75ecd9fc45cb
+   c103d4d2fbf16ae2e924856ab2923ab9f57231380e60772b47431df680c92e80
+   280e7088edf3bf99ff32ad34fa93ed423986507393f686a4ec32acea4cf8e5d8
+   f9a1ce2a7dbbdd2ec2135ef1ba2c99aec028e6387175d04f33f9ac888fa65f7c
+   4440841d2052ab6080f5b30bb4c4a285756d4c8c1bc48d6a21b75cd9f265870a
+   689e671499cca72e9c009d4355e0d4a5c73841b114be90c094ab5fbd06b060da
+   149cea7d39322445c92023c1da71a76ca6e80e4544630f4d5c6903f4880e67cc
+   538e261cc8a0f576a77d2f66fffdd367707cd98205597203c4048e2d6838ab79
+   3b992be2eb0f68d28e194fde68c6f660be37b0491447cb4d6f5efb966735d6e6
+   35ba27514c9b938114f7d25f0718bf98b3283d88635555b5f0be80695a60ac59
+   206e41ac26fba93e64e4ebbfda0b0ac7f300c38f94b11b3389905b25f8000b77
+   4c5d4fe4e1d6a7d85b278a21520adab437161654540d9acf24a0a290bde00c27
+   bcc74e89f99bdc8ae795d50bb855559bebde1fe5f4c7304594e43e82330c6f42
+   b9efe09727352d5021a1241f257e36f09ae300827129bc9f2769837c0c980377
+   39cfc01240edb3bc9a9b8b40ba43d2ccb2860e63e3f2409d6bd00bfb52d1c2ff
+   9a6cb5caf61200892a3c754b6c6bfaf934cde2248a7b3cfb55b9eecec2fab06b
+   00772b4a0f99170d41468ac20da725ff7be66b65b48cc0de4952af3a069e5ea5
+   69cf834ceeb5abad491733cbec54a377c8285a8f60c8a91ff449b6e7583ac9eb
+   2b15c357dbe87ec498f2810b01401579001e9ff28125fb775da24bf73dd2045a
+   d151f003c2c4a0610b676489317a7fe57f8da5580fb6a0d61dedf8bc3446c161
+   e0cf688c8c5bfce475fdf841f55061c7f874afac01fffaab4f7433554337e315
+   msg3:
+   1cde3f823aa4be15dc99d8f261b7ce357d151dfd058f97844dffd4f3ad8459b4
+
+   # Outputs
+   key: d9aed4b9bf9ed877cd7610d39418463cdc75bce78219ba526f5e093a374602e4
+   th: 83d0a82d3f79f83169d269b818df4e35102bc48d783d6c4909719847c2234791
+   export_secret:
+   f924db6f7fe00c81dc7bb56aaf2bf453238a38dae9635c3a4cc039153aad66bb
+   export:
+   be944e9935a18be07a727d66ae8ff3e2754fba4d25fd0706a9d727699297aa9b
+
+Authors' Addresses
+
+   Jelle Vos
+   Apple, Inc.
+   Email: jelle_v_vos@apple.com
+
+
+   Stanislaw Jarecki
+   University of California, Irvine
+   Email: sjarecki@ics.uci.edu
+
+
+   Christopher A. Wood
+   Cloudflare
+   Email: caw@heapingbits.net
