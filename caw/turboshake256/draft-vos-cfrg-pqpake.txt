@@ -2405,8 +2405,8 @@ def ResponderFinish(state, msg5):
 9.6.  Configurations with KDF-TurboSHAKE256
 
    The following configurations are the preferred configurations of
-   OQUAKE and OQUAKE+, with KDF-TurboSHAKE256 ({deps-symmetric}) in
-   place of HKDF-SHA-256 for every KDF of the configuration.  They suit
+   OQUAKE and OQUAKE+, with KDF-TurboSHAKE256 (Section 4.3) in place of
+   HKDF-SHA-256 for every KDF of the configuration.  They suit
    implementations that prefer to use only SHA-3-based primitives, apart
    from the BLAKE2b used inside Argon2id.
 
