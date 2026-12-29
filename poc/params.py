@@ -1,7 +1,7 @@
 import hashlib
 from cpace import G_X25519, H_SHA512
 from ml_bua_skem import MLBUASKEM768, MLBUASKEM1024
-from deps import BUASKEM, KDF, KEM, KSF, MLKEM768, MLKEM1024, XWingKEM, HKDF, Argon2id
+from deps import BUASKEM, KDF, KEM, KSF, MLKEM768, MLKEM1024, XWingKEM, HKDF, Argon2id, TurboSHAKE256KDF
 
 
 # Common parameters of all configurations
@@ -72,8 +72,8 @@ class CPaceOQUAKEPlusParameters:
 # The following functions build the parameters of each protocol from its
 # components. The DST of the outermost protocol applies throughout.
 
-def oquake_configuration(BUA_sKEM: BUASKEM, DST: bytes) -> OQUAKEParameters:
-    return OQUAKEParameters(BUA_sKEM, HKDF(hashlib.sha256), DST, Nr, Nkc, Nkey)
+def oquake_configuration(BUA_sKEM: BUASKEM, DST: bytes, kdf=None) -> OQUAKEParameters:
+    return OQUAKEParameters(BUA_sKEM, kdf or HKDF(hashlib.sha256), DST, Nr, Nkc, Nkey)
 
 
 def cpaceoquake_configuration(G, H, BUA_sKEM: BUASKEM, DST: bytes) -> CPaceOQUAKEParameters:
@@ -83,12 +83,12 @@ def cpaceoquake_configuration(G, H, BUA_sKEM: BUASKEM, DST: bytes) -> CPaceOQUAK
 
 # The KSF of all augmented configurations: the SECOND RECOMMENDED option of RFC 9106,
 # Section 4, with m = 2^16 KiB, t = 3, and p = 4.
-def pwconf_configuration(KEM: KEM, DST: bytes) -> PasswordConfirmationParameters:
-    return PasswordConfirmationParameters(KEM, HKDF(hashlib.sha256), Argon2id(65536, 3, 4), DST, Nv, Nsec, Nkc, Nkey)
+def pwconf_configuration(KEM: KEM, DST: bytes, kdf=None) -> PasswordConfirmationParameters:
+    return PasswordConfirmationParameters(KEM, kdf or HKDF(hashlib.sha256), Argon2id(65536, 3, 4), DST, Nv, Nsec, Nkc, Nkey)
 
 
-def oquakeplus_configuration(BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes) -> OQUAKEPlusParameters:
-    return OQUAKEPlusParameters(oquake_configuration(BUA_sKEM, DST), pwconf_configuration(KEM, DST))
+def oquakeplus_configuration(BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes, kdf=None) -> OQUAKEPlusParameters:
+    return OQUAKEPlusParameters(oquake_configuration(BUA_sKEM, DST, kdf), pwconf_configuration(KEM, DST, kdf))
 
 
 def cpaceoquakeplus_configuration(G, H, BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes) -> CPaceOQUAKEPlusParameters:
@@ -119,6 +119,12 @@ CONFIGURATIONS = {
         G_X25519(), H_SHA512(), MLBUASKEM1024(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4")),
     "cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4": cpaceoquakeplus_configuration(
         G_X25519(), H_SHA512(), MLBUASKEM768(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4")),
+    # Configurations that use the TurboSHAKE256-based KDF in place of HKDF-SHA-256
+    "oquake-mlbuaskem1024-turboshake256": oquake_configuration(
+        MLBUASKEM1024(), DST("oquake-mlbuaskem1024-turboshake256"), TurboSHAKE256KDF()),
+    "oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4-turboshake256": oquakeplus_configuration(
+        MLBUASKEM1024(), MLKEM1024(), DST("oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4-turboshake256"),
+        TurboSHAKE256KDF()),
 }
 
 # The preferred configuration of each protocol
