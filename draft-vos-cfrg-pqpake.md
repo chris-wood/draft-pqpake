@@ -562,8 +562,9 @@ satisfy the following:
   applied to secret-dependent keys ({{timing-and-tempo}}). If `Encode` is randomized, its
   randomness MUST be kept secret.
 
-Encodings that use rejection sampling, such as Kemeleon's `EncodeEkR`, do not meet the
-last requirement as stated, and using one would require additional security analysis.
+Encodings that use rejection sampling, such as Kemeleon's `EncodeEkR`, cannot encode every
+encapsulation key, so they do not meet the first and last requirements above, and using one
+would require additional security analysis.
 
 A base KEM whose public keys are already uniform byte strings -- for example FrodoKEM
 {{FRODOKEM}}, whose power-of-two modulus makes its packed public keys uniform, or Kopis
