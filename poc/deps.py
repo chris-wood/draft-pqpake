@@ -7,6 +7,7 @@ from typing import Tuple
 from util import lv_encode
 from xwing import GenerateKeyPairDerand, EncapsulateDerand, Decapsulate
 import mlkem
+import argon2
 
 
 class KEM(ABC):
@@ -197,14 +198,17 @@ class KSF(ABC):
         pass
 
 
-class Scrypt(KSF):
+class Argon2id(KSF):
+    """Argon2id (RFC 9106) with memory m in KiB, t passes, and p lanes, and with
+    the message as the password P, no secret K, and no associated data X."""
 
-    def __init__(self, N, r, p):
-        super().__init__("scrypt")
-        self.N = N
-        self.r = r
+    def __init__(self, m, t, p):
+        super().__init__("Argon2id")
+        self.m = m
+        self.t = t
         self.p = p
 
+    @functools.lru_cache(maxsize=None)
     def Stretch(self, msg: bytes, salt: bytes, length: int) -> bytes:
-        return hashlib.scrypt(msg, salt=salt, n=self.N, r=self.r, p=self.p,
-                              maxmem=2 * 128 * self.r * self.N * self.p, dklen=length)
+        # The cache only saves time when generating test vectors.
+        return argon2.argon2id(msg, salt, self.p, length, self.m, self.t)

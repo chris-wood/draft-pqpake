@@ -1,5 +1,6 @@
 .PHONY: test
 test:
+	python3 argon2.py
 	python3 kemeleon.py
 	python3 ml_bua_skem.py
 	python3 cpace.py

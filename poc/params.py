@@ -1,7 +1,7 @@
 import hashlib
 from cpace import G_X25519, H_SHA512
 from ml_bua_skem import MLBUASKEM768, MLBUASKEM1024
-from deps import BUASKEM, KDF, KEM, KSF, MLKEM768, MLKEM1024, XWingKEM, HKDF, Scrypt
+from deps import BUASKEM, KDF, KEM, KSF, MLKEM768, MLKEM1024, XWingKEM, HKDF, Argon2id
 
 
 # Common parameters of all configurations
@@ -79,8 +79,10 @@ def cpaceoquake_configuration(G, H, BUA_sKEM: BUASKEM, DST: bytes) -> CPaceOQUAK
                                  oquake_configuration(BUA_sKEM, DST), HKDF(hashlib.sha256), DST, Nkey)
 
 
+# The KSF of all augmented configurations: the SECOND RECOMMENDED option of RFC 9106,
+# Section 4, with m = 2^16 KiB, t = 3, and p = 4.
 def pwconf_configuration(KEM: KEM, DST: bytes) -> PasswordConfirmationParameters:
-    return PasswordConfirmationParameters(KEM, HKDF(hashlib.sha256), Scrypt(32768, 8, 1), DST, Nv, Nkc, Nkey)
+    return PasswordConfirmationParameters(KEM, HKDF(hashlib.sha256), Argon2id(65536, 3, 4), DST, Nv, Nkc, Nkey)
 
 
 def oquakeplus_configuration(BUA_sKEM: BUASKEM, KEM: KEM, DST: bytes) -> OQUAKEPlusParameters:
@@ -103,25 +105,25 @@ CONFIGURATIONS = {
         MLBUASKEM1024(), DST("oquake-mlbuaskem1024")),
     "oquake-mlbuaskem768": oquake_configuration(
         MLBUASKEM768(), DST("oquake-mlbuaskem768")),
-    "oquakeplus-mlbuaskem1024-mlkem1024": oquakeplus_configuration(
-        MLBUASKEM1024(), MLKEM1024(), DST("oquakeplus-mlbuaskem1024-mlkem1024")),
-    "oquakeplus-mlbuaskem768-mlkem768": oquakeplus_configuration(
-        MLBUASKEM768(), MLKEM768(), DST("oquakeplus-mlbuaskem768-mlkem768")),
+    "oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4": oquakeplus_configuration(
+        MLBUASKEM1024(), MLKEM1024(), DST("oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4")),
+    "oquakeplus-mlbuaskem768-mlkem768-argon2id-m65536-t3-p4": oquakeplus_configuration(
+        MLBUASKEM768(), MLKEM768(), DST("oquakeplus-mlbuaskem768-mlkem768-argon2id-m65536-t3-p4")),
     "cpaceoquake-x25519-mlbuaskem1024": cpaceoquake_configuration(
         G_X25519(), H_SHA512(), MLBUASKEM1024(), DST("cpaceoquake-x25519-mlbuaskem1024")),
     "cpaceoquake-x25519-mlbuaskem768": cpaceoquake_configuration(
         G_X25519(), H_SHA512(), MLBUASKEM768(), DST("cpaceoquake-x25519-mlbuaskem768")),
-    "cpaceoquakeplus-x25519-mlbuaskem1024-xwing": cpaceoquakeplus_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM1024(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem1024-xwing")),
-    "cpaceoquakeplus-x25519-mlbuaskem768-xwing": cpaceoquakeplus_configuration(
-        G_X25519(), H_SHA512(), MLBUASKEM768(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem768-xwing")),
+    "cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4": cpaceoquakeplus_configuration(
+        G_X25519(), H_SHA512(), MLBUASKEM1024(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4")),
+    "cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4": cpaceoquakeplus_configuration(
+        G_X25519(), H_SHA512(), MLBUASKEM768(), XWingKEM(), DST("cpaceoquakeplus-x25519-mlbuaskem768-xwing-argon2id-m65536-t3-p4")),
 }
 
 # The preferred configuration of each protocol
 oquake_params_default = CONFIGURATIONS["oquake-mlbuaskem1024"]
-oquakeplus_params_default = CONFIGURATIONS["oquakeplus-mlbuaskem1024-mlkem1024"]
+oquakeplus_params_default = CONFIGURATIONS["oquakeplus-mlbuaskem1024-mlkem1024-argon2id-m65536-t3-p4"]
 cpaceoquake_params_default = CONFIGURATIONS["cpaceoquake-x25519-mlbuaskem1024"]
-cpaceoquakeplus_params_default = CONFIGURATIONS["cpaceoquakeplus-x25519-mlbuaskem1024-xwing"]
+cpaceoquakeplus_params_default = CONFIGURATIONS["cpaceoquakeplus-x25519-mlbuaskem1024-xwing-argon2id-m65536-t3-p4"]
 cpace_params_default = cpaceoquake_params_default.cpace_params
 
 
